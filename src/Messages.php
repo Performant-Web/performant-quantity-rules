@@ -41,29 +41,48 @@ final class Messages {
 	 * @param int                                                            $in_cart  Units already in the cart.
 	 */
 	public static function for_quantity( \WC_Product $product, array $limits, int $quantity, int $in_cart = 0 ): string {
+		$refusal = self::refusal( $product, $limits, $quantity, $in_cart );
+		return null === $refusal ? '' : $refusal['text'];
+	}
+
+	/**
+	 * The refusal with its code (minimum, maximum, maximum_in_cart or step), or null when the quantity is allowed.
+	 * The Store API sends the code as `perfqr_<code>` so a headless frontend can tell our refusals apart.
+	 *
+	 * @param \WC_Product                                                    $product  The product or variation.
+	 * @param array{min: int, max: int|null, step: int, only_left: int|null} $limits   From StockLimit.
+	 * @param int                                                            $quantity The line's total.
+	 * @param int                                                            $in_cart  Units already in the cart.
+	 * @return array{code: string, text: string}|null
+	 */
+	public static function refusal( \WC_Product $product, array $limits, int $quantity, int $in_cart = 0 ): ?array {
 		if ( StockLimit::allows( $limits, $quantity ) ) {
-			return '';
+			return null;
 		}
 		$context = array( 'product' => $product );
 		$max     = $limits['max'];
 		if ( $quantity < $limits['min'] ) {
-			return self::text( 'minimum', $context + array( 'min' => $limits['min'] ) );
-		}
-		if ( null !== $max && $quantity > $max && $in_cart > 0 ) {
-			return self::text(
-				'maximum_in_cart',
-				$context + array(
-					'max'       => $max,
-					'in_cart'   => $in_cart,
-					'remaining' => max( 0, $max - $in_cart ),
-				)
+			$code = 'minimum';
+			$more = array( 'min' => $limits['min'] );
+		} elseif ( null !== $max && $quantity > $max && $in_cart > 0 ) {
+			$code = 'maximum_in_cart';
+			$more = array(
+				'max'       => $max,
+				'in_cart'   => $in_cart,
+				'remaining' => max( 0, $max - $in_cart ),
 			);
+		} elseif ( null !== $max && $quantity > $max ) {
+			$code = 'maximum';
+			$more = array( 'max' => $max );
+		} else {
+			$code = 'step';
+			$more = array( 'step' => $limits['step'] ) + StockLimit::nearest( $limits, $quantity );
 		}
-		if ( null !== $max && $quantity > $max ) {
-			return self::text( 'maximum', $context + array( 'max' => $max ) );
-		}
-		$nearest = StockLimit::nearest( $limits, $quantity );
-		return self::text( 'step', $context + array( 'step' => $limits['step'] ) + $nearest );
+		$text = self::text( $code, $context + $more );
+		return '' === $text ? null : array(
+			'code' => $code,
+			'text' => $text,
+		);
 	}
 
 	/**

@@ -30,9 +30,14 @@ When stock is lower than the rule, the last units can still be bought, and the p
 
 The messages are translatable. Developers can change any of them with the `perfqr_message` filter, which receives the text, its code (`minimum`, `maximum`, `maximum_in_cart`, `step` or `only_left`) and its context (the product and the numbers).
 
+= Do the rules work with the Cart and Checkout blocks? =
+
+Yes. The quantity selector in the Cart block steps by the rule and stops at the minimum and maximum. When a rule changes and a line in the cart no longer fits, the Cart and Checkout blocks show our message for that line, keep the quantity as it is and do not let the order be placed. A request sent straight to the Store API with a quantity off the rule is refused with an error code starting `perfqr_` and the cart is left unchanged.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* Cart and Checkout blocks: quantities off the rule are refused in the Store API, with our message.
 * Quantity rules fields (minimum, maximum, multiple of) on products and variations.
 * Needs WooCommerce 10.7 or newer. Without it, a notice shows on the Plugins screen and no rules are enforced. Deactivation keeps all data.

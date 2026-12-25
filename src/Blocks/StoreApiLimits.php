@@ -1,15 +1,17 @@
 <?php
 /**
- * The rule's minimum, maximum and step in the Store API (SPEC §9 component 10, F5; the limits half).
+ * The rule's minimum, maximum and step in the Store API, and its refusals (SPEC §9 component 10, F5, F6).
  *
  * @package Performant\QuantityRules
  */
 
 namespace Performant\QuantityRules\Blocks;
 
+use Performant\QuantityRules\Messages;
 use Performant\QuantityRules\Rules\Resolver;
 use Performant\QuantityRules\Rules\StockLimit;
 use Performant\QuantityRules\Rules\Store;
+use Performant\QuantityRules\Storefront\AddToCart;
 
 /**
  * Fills WooCommerce's Store API quantity filters, which the Cart block and any headless frontend read.
@@ -25,6 +27,77 @@ final class StoreApiLimits {
 		add_filter( 'woocommerce_store_api_product_quantity_minimum', array( self::class, 'minimum' ), 20, 3 );
 		add_filter( 'woocommerce_store_api_product_quantity_maximum', array( self::class, 'maximum' ), 20, 2 );
 		add_filter( 'woocommerce_store_api_product_quantity_multiple_of', array( self::class, 'multiple_of' ), 20, 2 );
+		// Signature from QuantityLimits.php: ( true $valid, int|float $quantity, WC_Product $product, array $cart_item ).
+		add_filter( 'woocommerce_store_api_cart_item_quantity_validation', array( self::class, 'validate_quantity' ), 20, 4 );
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'preflight' ), 10, 3 );
+	}
+
+	/**
+	 * Refuse a line whose total breaks the rule, with our text and code (Must never 1, 2). Runs only when
+	 * WooCommerce's own limits (which already hold our min, max and step) have not refused first.
+	 *
+	 * @param mixed $valid     True so far.
+	 * @param mixed $quantity  The new quantity.
+	 * @param mixed $product   The product.
+	 * @param mixed $cart_item The cart line.
+	 * @return mixed
+	 */
+	public static function validate_quantity( $valid, $quantity = 0, $product = null, $cart_item = array() ) {
+		if ( is_wp_error( $valid ) || ! $product instanceof \WC_Product || ! is_array( $cart_item ) ) {
+			return $valid;
+		}
+		$others = AddToCart::in_cart( (int) ( $cart_item['product_id'] ?? 0 ), (int) ( $cart_item['variation_id'] ?? 0 ), (string) ( $cart_item['key'] ?? '' ) );
+		return self::error( $product, (int) $quantity + $others, $others ) ?? $valid;
+	}
+
+	/**
+	 * Answer a bad add-item or update-item request with our refusal before WooCommerce's generic one; the cart is untouched.
+	 *
+	 * @param mixed $response The response so far.
+	 * @param mixed $handler  The route handler.
+	 * @param mixed $request  The request.
+	 * @return mixed
+	 */
+	public static function preflight( $response, $handler = null, $request = null ) {
+		unset( $handler );
+		if ( ! $request instanceof \WP_REST_Request || 'POST' !== $request->get_method() || ! function_exists( 'WC' ) || ! WC()->cart ) {
+			return $response;
+		}
+		$route = $request->get_route();
+		if ( 1 !== preg_match( '#^/wc/store/(?:v\d+/)?cart/(add-item|update-item)$#', $route, $match ) ) {
+			return $response;
+		}
+		if ( 'update-item' === $match[1] ) {
+			$key  = (string) $request->get_param( 'key' );
+			$line = WC()->cart->get_cart()[ $key ] ?? array();
+			if ( empty( $line['data'] ) || null === $request->get_param( 'quantity' ) ) {
+				return $response;
+			}
+			$product = $line['data'];
+			$others  = AddToCart::in_cart( (int) ( $line['product_id'] ?? 0 ), (int) ( $line['variation_id'] ?? 0 ), $key );
+			$total   = (int) $request->get_param( 'quantity' ) + $others;
+		} else {
+			$product = wc_get_product( (int) $request->get_param( 'id' ) );
+			if ( ! $product instanceof \WC_Product || $product->is_type( 'variable' ) || null === $request->get_param( 'quantity' ) ) {
+				return $response;
+			}
+			$parent = $product->get_parent_id();
+			$others = AddToCart::in_cart( $parent > 0 ? $parent : $product->get_id(), $parent > 0 ? $product->get_id() : 0 );
+			$total  = (int) $request->get_param( 'quantity' ) + $others;
+		}
+		return $product instanceof \WC_Product ? ( self::error( $product, $total, $others ) ?? $response ) : $response;
+	}
+
+	/**
+	 * The refusal as a WP_Error with a `perfqr_` code, or null when the quantity is allowed.
+	 *
+	 * @param \WC_Product $product The product.
+	 * @param int         $total   The line's total quantity, counting other lines of the same product.
+	 * @param int         $others  Units on other lines of the same product.
+	 */
+	private static function error( \WC_Product $product, int $total, int $others ): ?\WP_Error {
+		$refusal = Messages::refusal( $product, StockLimit::limits( $product ), $total, $others );
+		return null === $refusal ? null : new \WP_Error( 'perfqr_' . $refusal['code'], $refusal['text'], array( 'status' => 400 ) );
 	}
 
 	/**
