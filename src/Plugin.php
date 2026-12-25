@@ -41,6 +41,7 @@ final class Plugin {
 
 		if ( is_admin() ) {
 			Admin\ProductFields::register();
+			Admin\CategoryFields::register();
 		}
 
 		/**
