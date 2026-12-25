@@ -17,3 +17,4 @@ Performant Quantity Rules for WooCommerce is in development and not yet released
 
 = 0.1.0 =
 * In development.
+* Needs WooCommerce 10.7 or newer. Without it, a notice shows on the Plugins screen and no rules are enforced. Deactivation keeps all data.

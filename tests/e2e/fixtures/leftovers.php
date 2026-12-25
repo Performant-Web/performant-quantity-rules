@@ -33,6 +33,7 @@ foreach ( $perfqr_sites as $perfqr_site ) {
 	}
 	$perfqr_scan( 'option', $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $perfqr_like ) );
 	$perfqr_scan( 'postmeta', $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $perfqr_like ) );
+	$perfqr_scan( 'termmeta', $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->termmeta} WHERE meta_key LIKE %s", $perfqr_like ) );
 	wp_cache_delete( 'cron', 'options' );
 	foreach ( (array) _get_cron_array() as $perfqr_hooks ) {
 		foreach ( array_keys( (array) $perfqr_hooks ) as $perfqr_hook ) {

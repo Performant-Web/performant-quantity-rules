@@ -16,6 +16,8 @@ final class Requirements {
 
 	const MIN_PHP = '8.0';
 	const MIN_WP  = '6.8';
+	// 10.7 is the oldest WooCommerce on CI's oldest-supported leg (WordPress 6.8); see the header's "WC requires at least".
+	const MIN_WC = '10.7';
 
 	/**
 	 * Whether the running versions meet the minimums. No translation calls, so it is safe while plugins load.
@@ -47,6 +49,33 @@ final class Requirements {
 			$unmet[] = sprintf( __( 'Performant Quantity Rules for WooCommerce needs WordPress %1$s or newer; this site runs %2$s.', 'performant-quantity-rules-for-woocommerce' ), self::MIN_WP, $wp_version );
 		}
 		return $unmet;
+	}
+
+	/**
+	 * Unmet WooCommerce requirement as a message; empty when met.
+	 *
+	 * @param string|null $wc_version Running WooCommerce version, null when WooCommerce is not loaded.
+	 * @return string[]
+	 */
+	public static function unmet_woocommerce( $wc_version ) {
+		if ( null === $wc_version ) {
+			/* translators: %s: required WooCommerce version. */
+			return array( sprintf( __( 'Performant Quantity Rules for WooCommerce needs WooCommerce %s or newer. Activate WooCommerce to use quantity rules.', 'performant-quantity-rules-for-woocommerce' ), self::MIN_WC ) );
+		}
+		if ( version_compare( self::release( $wc_version ), self::MIN_WC, '<' ) ) {
+			/* translators: 1: required WooCommerce version, 2: running WooCommerce version. */
+			return array( sprintf( __( 'Performant Quantity Rules for WooCommerce needs WooCommerce %1$s or newer; this site runs %2$s. Update WooCommerce to use quantity rules.', 'performant-quantity-rules-for-woocommerce' ), self::MIN_WC, $wc_version ) );
+		}
+		return array();
+	}
+
+	/**
+	 * The running WooCommerce version, null when WooCommerce is not loaded.
+	 *
+	 * @return string|null
+	 */
+	public static function woocommerce_version() {
+		return defined( 'WC_VERSION' ) ? (string) constant( 'WC_VERSION' ) : null;
 	}
 
 	/**

@@ -33,6 +33,9 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	}
 
 	public function test_boot_runs_once() {
+		if ( ! defined( 'WC_VERSION' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce: boot() does nothing more without it (SPEC §14).' );
+		}
 		Plugin::boot();
 		$this->assertSame( 1, did_action( 'perfqr_loaded' ) );
 	}
