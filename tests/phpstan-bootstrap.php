@@ -42,5 +42,54 @@ if ( ! class_exists( 'WC_Product' ) ) {
 		 */
 		public function delete_meta_data( string $key ): void {
 		}
+
+		/**
+		 * Stub.
+
+		 * @return int
+		 */
+		public function get_id(): int {
+			return 0;
+		}
+
+		/**
+		 * Stub.
+
+		 * @return int
+		 */
+		public function get_parent_id(): int {
+			return 0;
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @param string $type Type.
+		 * @return bool
+		 */
+		public function is_type( string $type ): bool {
+			return false;
+		}
+
+		/**
+		 * Stub.
+
+		 * @return array
+		 */
+		public function get_category_ids(): array {
+			return array();
+		}
+	}
+}
+
+if ( ! function_exists( 'wc_get_product' ) ) {
+	/**
+	 * Stub for analysis only.
+	 *
+	 * @param mixed $the_product Product id.
+	 * @return WC_Product|false
+	 */
+	function wc_get_product( $the_product = false ) {
+		return false;
 	}
 }

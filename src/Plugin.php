@@ -37,6 +37,8 @@ final class Plugin {
 			return;
 		}
 
+		Rules\Resolver::register();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
