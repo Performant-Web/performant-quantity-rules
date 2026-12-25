@@ -97,6 +97,51 @@ if ( ! class_exists( 'WC_Product' ) ) {
 		public function get_max_purchase_quantity(): int {
 			return -1;
 		}
+
+		/**
+		 * Stub.
+		 *
+		 * @return bool
+		 */
+		public function managing_stock(): bool {
+			return false;
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @return bool
+		 */
+		public function backorders_allowed(): bool {
+			return false;
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @return int|null
+		 */
+		public function get_stock_quantity(): ?int {
+			return null;
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @return string
+		 */
+		public function get_name(): string {
+			return '';
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @return int[]
+		 */
+		public function get_children(): array {
+			return array();
+		}
 	}
 }
 
