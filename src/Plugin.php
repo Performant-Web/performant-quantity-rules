@@ -39,6 +39,10 @@ final class Plugin {
 
 		Rules\Resolver::register();
 
+		if ( is_admin() ) {
+			Admin\ProductFields::register();
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

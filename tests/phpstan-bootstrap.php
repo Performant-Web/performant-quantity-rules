@@ -111,3 +111,36 @@ if ( ! function_exists( 'wc_get_product' ) ) {
 		return false;
 	}
 }
+
+// WooCommerce pieces the admin fields call; stubs for analysis only.
+if ( ! function_exists( 'woocommerce_wp_text_input' ) ) {
+	/**
+	 * Stub.
+	 *
+	 * @param array<string, mixed> $field Field arguments.
+	 */
+	function woocommerce_wp_text_input( array $field ): void {
+	}
+}
+if ( ! class_exists( 'WC_Admin_Meta_Boxes' ) ) {
+	/**
+	 * Stub.
+	 */
+	class WC_Admin_Meta_Boxes {
+
+		/**
+		 * Stub.
+		 *
+		 * @param string $text The message.
+		 */
+		public static function add_error( string $text ): void {
+		}
+	}
+}
+if ( ! class_exists( 'WC_Product_Variation' ) ) {
+	/**
+	 * Stub.
+	 */
+	class WC_Product_Variation extends WC_Product {
+	}
+}
