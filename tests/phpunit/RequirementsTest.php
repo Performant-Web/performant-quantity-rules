@@ -52,4 +52,30 @@ class RequirementsTest extends WP_UnitTestCase {
 		$this->assertSame( Requirements::MIN_PHP, $data['RequiresPHP'] );
 		$this->assertSame( Requirements::MIN_WP, $data['RequiresWP'] );
 	}
+
+	public function test_woocommerce_minimum_matches_the_header() {
+		$this->assertSame( '10.7', Requirements::MIN_WC );
+		$data = get_file_data( PERFQR_FILE, array( 'wc' => 'WC requires at least' ) );
+		$this->assertSame( Requirements::MIN_WC, $data['wc'] );
+	}
+
+	public function test_missing_woocommerce_is_reported() {
+		$unmet = Requirements::unmet_woocommerce( null );
+		$this->assertCount( 1, $unmet );
+		$this->assertStringContainsString( 'Activate WooCommerce', $unmet[0] );
+		$this->assertStringContainsString( '10.7', $unmet[0] );
+	}
+
+	public function test_old_woocommerce_is_reported_with_its_version() {
+		$unmet = Requirements::unmet_woocommerce( '10.6.2' );
+		$this->assertCount( 1, $unmet );
+		$this->assertStringContainsString( 'Update WooCommerce', $unmet[0] );
+		$this->assertStringContainsString( '10.6.2', $unmet[0] );
+	}
+
+	public function test_supported_woocommerce_has_no_unmet_requirements() {
+		$this->assertSame( array(), Requirements::unmet_woocommerce( '10.7.0' ) );
+		$this->assertSame( array(), Requirements::unmet_woocommerce( '11.3.2' ) );
+		$this->assertSame( array(), Requirements::unmet_woocommerce( '11.4-beta.1' ) );
+	}
 }

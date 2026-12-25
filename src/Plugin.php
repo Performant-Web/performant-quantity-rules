@@ -31,6 +31,12 @@ final class Plugin {
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
+		// Without a usable WooCommerce the plugin shows one notice and wires nothing else (SPEC §14).
+		if ( Requirements::unmet_woocommerce( Requirements::woocommerce_version() ) ) {
+			add_action( 'admin_notices', array( Lifecycle::class, 'render_woocommerce_notice' ) );
+			return;
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
