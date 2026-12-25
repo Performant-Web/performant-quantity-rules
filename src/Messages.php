@@ -1,0 +1,152 @@
+<?php
+/**
+ * The texts a shopper sees: refusals and "Only N left" (SPEC §9 component 11, F4, F9, Must never 2).
+ *
+ * @package Performant\QuantityRules
+ */
+
+namespace Performant\QuantityRules;
+
+use Performant\QuantityRules\Rules\StockLimit;
+
+/**
+ * Builds each text from a code and its numbers. Returns plain text: every caller escapes for its output.
+ * No hooks of its own; the text passes through the perfqr_message filter.
+ */
+final class Messages {
+
+	/**
+	 * The text for a code.
+	 *
+	 * @param string               $code    minimum, maximum, maximum_in_cart, step or only_left.
+	 * @param array<string, mixed> $context product (\WC_Product) and the integers the code needs.
+	 * @return string Plain text, or '' for an unknown code.
+	 */
+	public static function text( string $code, array $context ): string {
+		$text = self::build( $code, $context );
+		if ( '' === $text ) {
+			return '';
+		}
+		$filtered = apply_filters( 'perfqr_message', $text, $code, $context );
+		return is_string( $filtered ) ? $filtered : $text;
+	}
+
+	/**
+	 * The refusal for a cart line's total quantity, or '' when the quantity is allowed.
+	 * One decision point, so add to cart, the classic cart and the blocks word a refusal the same way.
+	 *
+	 * @param \WC_Product                                                    $product  The product or variation.
+	 * @param array{min: int, max: int|null, step: int, only_left: int|null} $limits   From StockLimit.
+	 * @param int                                                            $quantity The line's total.
+	 * @param int                                                            $in_cart  Units already in the cart.
+	 */
+	public static function for_quantity( \WC_Product $product, array $limits, int $quantity, int $in_cart = 0 ): string {
+		if ( StockLimit::allows( $limits, $quantity ) ) {
+			return '';
+		}
+		$context = array( 'product' => $product );
+		$max     = $limits['max'];
+		if ( $quantity < $limits['min'] ) {
+			return self::text( 'minimum', $context + array( 'min' => $limits['min'] ) );
+		}
+		if ( null !== $max && $quantity > $max && $in_cart > 0 ) {
+			return self::text(
+				'maximum_in_cart',
+				$context + array(
+					'max'       => $max,
+					'in_cart'   => $in_cart,
+					'remaining' => max( 0, $max - $in_cart ),
+				)
+			);
+		}
+		if ( null !== $max && $quantity > $max ) {
+			return self::text( 'maximum', $context + array( 'max' => $max ) );
+		}
+		$nearest = StockLimit::nearest( $limits, $quantity );
+		return self::text( 'step', $context + array( 'step' => $limits['step'] ) + $nearest );
+	}
+
+	/**
+	 * The unfiltered text.
+	 *
+	 * @param string               $code    The code.
+	 * @param array<string, mixed> $context The product and numbers.
+	 */
+	private static function build( string $code, array $context ): string {
+		switch ( $code ) {
+			case 'minimum':
+				/* translators: 1: product name, 2: the minimum quantity. */
+				return sprintf( __( '%1$s has a minimum of %2$s. Please choose %2$s or more.', 'performant-quantity-rules-for-woocommerce' ), self::name( $context ), self::number( $context, 'min' ) );
+			case 'maximum':
+				/* translators: 1: product name, 2: the maximum quantity. */
+				return sprintf( __( '%1$s has a maximum of %2$s. Please choose %2$s or fewer.', 'performant-quantity-rules-for-woocommerce' ), self::name( $context ), self::number( $context, 'max' ) );
+			case 'maximum_in_cart':
+				return self::maximum_in_cart( $context );
+			case 'step':
+				return self::step( $context );
+			case 'only_left':
+				$count = (int) ( $context['count'] ?? 0 );
+				/* translators: %s: units left in stock. */
+				return sprintf( _n( 'Only %s left', 'Only %s left', $count, 'performant-quantity-rules-for-woocommerce' ), number_format_i18n( $count ) );
+		}
+		return '';
+	}
+
+	/**
+	 * The maximum, counting what the cart already holds.
+	 *
+	 * @param array<string, mixed> $context product, max, in_cart, remaining.
+	 */
+	private static function maximum_in_cart( array $context ): string {
+		$name    = self::name( $context );
+		$max     = self::number( $context, 'max' );
+		$in_cart = self::number( $context, 'in_cart' );
+		if ( (int) ( $context['remaining'] ?? 0 ) <= 0 ) {
+			/* translators: 1: product name, 2: the maximum quantity, 3: quantity already in the cart. */
+			return sprintf( __( '%1$s has a maximum of %2$s and your cart already has %3$s, so no more can be added.', 'performant-quantity-rules-for-woocommerce' ), $name, $max, $in_cart );
+		}
+		/* translators: 1: product name, 2: the maximum quantity, 3: quantity already in the cart, 4: how many more may be added. */
+		return sprintf( __( '%1$s has a maximum of %2$s and your cart already has %3$s. You can add %4$s more.', 'performant-quantity-rules-for-woocommerce' ), $name, $max, $in_cart, self::number( $context, 'remaining' ) );
+	}
+
+	/**
+	 * The multiple, naming the nearest allowed quantities that exist.
+	 *
+	 * @param array<string, mixed> $context product, step, below and above (either may be null).
+	 */
+	private static function step( array $context ): string {
+		$name = self::name( $context );
+		$step = self::number( $context, 'step' );
+		$near = array_values( array_filter( array( $context['below'] ?? null, $context['above'] ?? null ), 'is_int' ) );
+		if ( isset( $near[0], $near[1] ) ) {
+			/* translators: 1: product name, 2: the multiple, 3: nearest allowed quantity below, 4: nearest above. */
+			return sprintf( __( '%1$s is sold in multiples of %2$s. Please choose %3$s or %4$s.', 'performant-quantity-rules-for-woocommerce' ), $name, $step, number_format_i18n( $near[0] ), number_format_i18n( $near[1] ) );
+		}
+		if ( isset( $near[0] ) ) {
+			/* translators: 1: product name, 2: the multiple, 3: the nearest allowed quantity. */
+			return sprintf( __( '%1$s is sold in multiples of %2$s. Please choose %3$s.', 'performant-quantity-rules-for-woocommerce' ), $name, $step, number_format_i18n( $near[0] ) );
+		}
+		/* translators: 1: product name, 2: the multiple. */
+		return sprintf( __( '%1$s is sold in multiples of %2$s.', 'performant-quantity-rules-for-woocommerce' ), $name, $step );
+	}
+
+	/**
+	 * The product's name as plain text; a variation's name includes its attributes (F6).
+	 *
+	 * @param array<string, mixed> $context Holds product.
+	 */
+	private static function name( array $context ): string {
+		$product = $context['product'] ?? null;
+		return $product instanceof \WC_Product ? wp_strip_all_tags( $product->get_name() ) : '';
+	}
+
+	/**
+	 * A number from the context, formatted for the site's locale.
+	 *
+	 * @param array<string, mixed> $context The context.
+	 * @param string               $key     The number's key.
+	 */
+	private static function number( array $context, string $key ): string {
+		return number_format_i18n( (int) ( $context[ $key ] ?? 0 ) );
+	}
+}

@@ -1,0 +1,239 @@
+<?php
+/**
+ * Messages: the refusal and "Only N left" texts (SPEC §9 component 11, F4, F9, Must never 2).
+ *
+ * @package Performant\QuantityRules
+ */
+
+namespace Performant\QuantityRules\Tests;
+
+use Performant\QuantityRules\Messages;
+use WP_UnitTestCase;
+
+/**
+ * Covers text(), for_quantity(), the perfqr_message filter and the readme FAQ.
+ */
+class MessagesTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce.' );
+		}
+	}
+
+	private function product( string $name = 'Box of nails' ): \WC_Product_Simple {
+		$product = new \WC_Product_Simple();
+		$product->set_name( $name );
+		$product->set_regular_price( '10' );
+		$product->save();
+		return $product;
+	}
+
+	/**
+	 * A context: a product named $name and the numbers.
+	 *
+	 * @param array<string, int|null> $numbers The code's numbers.
+	 * @param string                  $name    The product's name.
+	 */
+	private function ctx( array $numbers, string $name = 'Box of nails' ): array {
+		return array( 'product' => $this->product( $name ) ) + $numbers;
+	}
+
+	private function limits( int $min, ?int $max, int $step ): array {
+		return array(
+			'min'       => $min,
+			'max'       => $max,
+			'step'      => $step,
+			'only_left' => null,
+		);
+	}
+
+	/**
+	 * Each code with the FAQ's example numbers; the readme must show every one.
+	 *
+	 * @return array<string, array{0: string, 1: array<string, int|null>}>
+	 */
+	private function faq_examples(): array {
+		return array(
+			'minimum'              => array( 'minimum', array( 'min' => 6 ) ),
+			'maximum'              => array( 'maximum', array( 'max' => 50 ) ),
+			'maximum_in_cart'      => array(
+				'maximum_in_cart',
+				array(
+					'max'       => 50,
+					'in_cart'   => 40,
+					'remaining' => 10,
+				),
+			),
+			'maximum_in_cart_full' => array(
+				'maximum_in_cart',
+				array(
+					'max'       => 50,
+					'in_cart'   => 50,
+					'remaining' => 0,
+				),
+			),
+			'step'                 => array(
+				'step',
+				array(
+					'step'  => 6,
+					'below' => 6,
+					'above' => 12,
+				),
+			),
+			'step_one'             => array(
+				'step',
+				array(
+					'step'  => 6,
+					'below' => null,
+					'above' => 6,
+				),
+			),
+			'only_left'            => array( 'only_left', array( 'count' => 4 ) ),
+			'only_left_one'        => array( 'only_left', array( 'count' => 1 ) ),
+		);
+	}
+
+	public function test_minimum_is_specs_exact_words() {
+		$text = Messages::text( 'minimum', $this->ctx( array( 'min' => 6 ) ) );
+		$this->assertSame( 'Box of nails has a minimum of 6. Please choose 6 or more.', $text );
+	}
+
+	public function test_maximum() {
+		$text = Messages::text( 'maximum', $this->ctx( array( 'max' => 50 ) ) );
+		$this->assertSame( 'Box of nails has a maximum of 50. Please choose 50 or fewer.', $text );
+	}
+
+	public function test_step_names_both_nearest_quantities() {
+		$context = array(
+			'product' => $this->product(),
+			'step'    => 6,
+			'below'   => 6,
+			'above'   => 12,
+		);
+		$this->assertSame( 'Box of nails is sold in multiples of 6. Please choose 6 or 12.', Messages::text( 'step', $context ) );
+	}
+
+	public function test_step_names_the_one_that_exists() {
+		$context = array(
+			'product' => $this->product(),
+			'step'    => 6,
+			'below'   => null,
+			'above'   => 12,
+		);
+		$this->assertSame( 'Box of nails is sold in multiples of 6. Please choose 12.', Messages::text( 'step', $context ) );
+		$context['below'] = 6;
+		$context['above'] = null;
+		$this->assertSame( 'Box of nails is sold in multiples of 6. Please choose 6.', Messages::text( 'step', $context ) );
+	}
+
+	public function test_maximum_in_cart_says_how_many_more() {
+		$context = array(
+			'product'   => $this->product(),
+			'max'       => 50,
+			'in_cart'   => 40,
+			'remaining' => 10,
+		);
+		$this->assertSame(
+			'Box of nails has a maximum of 50 and your cart already has 40. You can add 10 more.',
+			Messages::text( 'maximum_in_cart', $context )
+		);
+	}
+
+	public function test_maximum_in_cart_with_none_remaining() {
+		$context = array(
+			'product'   => $this->product(),
+			'max'       => 50,
+			'in_cart'   => 50,
+			'remaining' => 0,
+		);
+
+		$text = Messages::text( 'maximum_in_cart', $context );
+		$this->assertStringEndsWith( 'so no more can be added.', $text );
+		$this->assertSame( 'Box of nails has a maximum of 50 and your cart already has 50, so no more can be added.', $text );
+	}
+
+	public function test_only_left_singular_and_plural() {
+		$this->assertSame( 'Only 1 left', Messages::text( 'only_left', array( 'count' => 1 ) ) );
+		$this->assertSame( 'Only 4 left', Messages::text( 'only_left', array( 'count' => 4 ) ) );
+	}
+
+	public function test_numbers_are_formatted_for_the_locale() {
+		$text = Messages::text( 'minimum', $this->ctx( array( 'min' => 1200 ) ) );
+		$this->assertSame( 'Box of nails has a minimum of 1,200. Please choose 1,200 or more.', $text );
+	}
+
+	public function test_for_quantity_picks_the_code() {
+		$product = $this->product();
+		$this->assertSame(
+			'Box of nails has a minimum of 6. Please choose 6 or more.',
+			Messages::for_quantity( $product, $this->limits( 6, null, 1 ), 4 )
+		);
+		$this->assertSame(
+			'Box of nails is sold in multiples of 6. Please choose 6 or 12.',
+			Messages::for_quantity( $product, $this->limits( 6, null, 6 ), 8 )
+		);
+		$this->assertSame(
+			'Box of nails has a maximum of 50 and your cart already has 40. You can add 10 more.',
+			Messages::for_quantity( $product, $this->limits( 1, 50, 1 ), 60, 40 )
+		);
+		$this->assertSame(
+			'Box of nails has a maximum of 50. Please choose 50 or fewer.',
+			Messages::for_quantity( $product, $this->limits( 1, 50, 1 ), 55 )
+		);
+		$this->assertSame( '', Messages::for_quantity( $product, $this->limits( 6, null, 6 ), 12 ) );
+	}
+
+	public function test_for_quantity_never_gives_a_negative_remaining() {
+		$text = Messages::for_quantity( $this->product(), $this->limits( 1, 50, 1 ), 70, 60 );
+		$this->assertSame( 'Box of nails has a maximum of 50 and your cart already has 60, so no more can be added.', $text );
+	}
+
+	public function test_filter_receives_text_code_and_context_and_replaces_the_text() {
+		$seen     = array();
+		$callback = function ( $text, $code, $context ) use ( &$seen ) {
+			$seen = array( $text, $code, $context );
+			return 'Custom';
+		};
+		add_filter( 'perfqr_message', $callback, 10, 3 );
+		$context = $this->ctx( array( 'min' => 6 ) );
+		$text    = Messages::text( 'minimum', $context );
+		remove_filter( 'perfqr_message', $callback, 10 );
+
+		$this->assertSame( 'Custom', $text );
+		$this->assertSame( 'Box of nails has a minimum of 6. Please choose 6 or more.', $seen[0] );
+		$this->assertSame( 'minimum', $seen[1] );
+		$this->assertSame( $context, $seen[2] );
+	}
+
+	public function test_a_filter_returning_a_non_string_is_ignored() {
+		$callback = fn() => array( 'not a string' );
+		add_filter( 'perfqr_message', $callback );
+
+		$text = Messages::text( 'minimum', $this->ctx( array( 'min' => 6 ) ) );
+		remove_filter( 'perfqr_message', $callback );
+		$this->assertSame( 'Box of nails has a minimum of 6. Please choose 6 or more.', $text );
+	}
+
+	public function test_product_name_tags_are_stripped() {
+		$text = Messages::text( 'minimum', $this->ctx( array( 'min' => 6 ), '<b>Nails</b>' ) );
+		$this->assertStringNotContainsString( '<', $text );
+		$this->assertSame( 'Nails has a minimum of 6. Please choose 6 or more.', $text );
+	}
+
+	public function test_unknown_code_gives_empty_text() {
+		$this->assertSame( '', Messages::text( 'nope', array( 'product' => $this->product() ) ) );
+	}
+
+	public function test_every_text_appears_in_the_readme_faq() {
+		$readme  = (string) file_get_contents( PERFQR_DIR . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		$product = $this->product();
+		foreach ( $this->faq_examples() as $name => list( $code, $numbers ) ) {
+			$text = Messages::text( $code, array( 'product' => $product ) + $numbers );
+			$this->assertNotSame( '', $text, $name );
+			$this->assertStringContainsString( $text, $readme, $name );
+		}
+		$this->assertStringContainsString( 'perfqr_message', $readme );
+	}
+}
