@@ -23,12 +23,19 @@ class LabTest extends WP_UnitTestCase {
 		}
 	}
 
-	private function run_fixture( string $file, string $arg ): void {
+	/**
+	 * Runs a fixture as wp eval-file does; returns the variables it defined.
+	 *
+	 * @param string $file Fixture file under qr-lab/.
+	 * @param string $arg  The one argument, e.g. cart=block.
+	 */
+	private function run_fixture( string $file, string $arg ): array {
 		global $args;
 		$args = array( $arg ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- what wp eval-file provides.
 		ob_start();
 		include self::FIXTURES . '/qr-lab/' . $file;
 		ob_end_clean();
+		return get_defined_vars();
 	}
 
 	private function lab_ids(): array {
@@ -72,15 +79,28 @@ class LabTest extends WP_UnitTestCase {
 	}
 
 	public function test_store_sets_up_classic_and_block_pages() {
+		kses_remove_filters(); // WP-CLI runs without a user, so no kses; the fixture must store the text exactly.
 		$this->run_fixture( 'store.php', 'cart=classic' );
 		$this->assertSame( '[woocommerce_cart]', get_post( wc_get_page_id( 'cart' ) )->post_content );
 		$this->assertSame( '[woocommerce_checkout]', get_post( wc_get_page_id( 'checkout' ) )->post_content );
 		$this->assertSame( 'no', get_option( 'woocommerce_coming_soon' ) );
 		$this->assertSame( 'yes', get_option( 'woocommerce_cheque_settings' )['enabled'] );
 
+		$vars     = $this->run_fixture( 'store.php', 'cart=block' );
+		$cart     = get_post( wc_get_page_id( 'cart' ) )->post_content;
+		$checkout = get_post( wc_get_page_id( 'checkout' ) )->post_content;
+		$this->assertStringContainsString( '<!-- wp:woocommerce/cart -->', $cart );
+		$this->assertStringContainsString( '<!-- wp:woocommerce/checkout -->', $checkout );
+		$this->assertSame( $vars['qrlab_cart_block'], $cart );
+		$this->assertSame( $vars['qrlab_checkout_block'], $checkout );
+
 		$this->run_fixture( 'store.php', 'cart=block' );
-		$this->assertStringContainsString( '<!-- wp:woocommerce/cart', get_post( wc_get_page_id( 'cart' ) )->post_content );
-		$this->assertStringContainsString( '<!-- wp:woocommerce/checkout', get_post( wc_get_page_id( 'checkout' ) )->post_content );
+		$this->assertSame( $cart, get_post( wc_get_page_id( 'cart' ) )->post_content );
+		$this->assertSame( $checkout, get_post( wc_get_page_id( 'checkout' ) )->post_content );
+
+		$this->run_fixture( 'store.php', 'cart=classic' );
+		$this->assertSame( '[woocommerce_cart]', get_post( wc_get_page_id( 'cart' ) )->post_content );
+		$this->assertSame( '[woocommerce_checkout]', get_post( wc_get_page_id( 'checkout' ) )->post_content );
 	}
 
 	private function quantity_input( array $args ): string {

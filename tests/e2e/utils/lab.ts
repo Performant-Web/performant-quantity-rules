@@ -34,7 +34,8 @@ function evalFile( file: string, ...args: string[] ): string {
 /** Set the store up, install the classic theme and create the products; returns their ids and URLs. */
 export function labUp( { cart }: { cart: 'classic' | 'block' } ): LabUrls {
 	testsCli(
-		`wp option add qrlab_previous_theme "$(wp theme list --status=active --field=name)" || true; ` +
+		`active="$(wp theme list --status=active --field=name)"; ` +
+			`if [ "$active" != "${ THEME }" ]; then wp option update qrlab_previous_theme "$active"; fi; ` +
 			`rm -rf wp-content/themes/${ THEME } && cp -r ${ FIXTURES }/themes/${ THEME } wp-content/themes/${ THEME }`
 	);
 	evalFile( 'store.php', `cart=${ cart }` );
@@ -61,7 +62,7 @@ export function labDown(): void {
 	evalFile( 'products.php', 'remove' );
 	testsCli(
 		`previous="$(wp option get qrlab_previous_theme 2>/dev/null)"; ` +
-			`if [ -n "$previous" ]; then wp theme activate "$previous"; fi; ` +
+			`wp theme activate "\${previous:-${ BLOCK_THEME }}"; ` +
 			`rm -rf wp-content/themes/${ THEME }; wp option delete qrlab_replace_input qrlab_previous_theme || true`
 	);
 }
