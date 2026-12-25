@@ -189,3 +189,53 @@ if ( ! class_exists( 'WC_Product_Variation' ) ) {
 	class WC_Product_Variation extends WC_Product {
 	}
 }
+
+// What Storefront\AddToCart calls; stubs for analysis only.
+if ( ! function_exists( 'wc_add_notice' ) ) {
+	/**
+	 * Stub.
+	 *
+	 * @param string $message The notice.
+	 * @param string $type    The type.
+	 */
+	function wc_add_notice( string $message, string $type = 'success' ): void {
+	}
+}
+if ( ! class_exists( 'WC_Cart' ) ) {
+	/**
+	 * Stub.
+	 */
+	class WC_Cart {
+
+		/**
+		 * Stub.
+		 *
+		 * @return array<string, array<string, mixed>>
+		 */
+		public function get_cart(): array {
+			return array();
+		}
+	}
+}
+if ( ! class_exists( 'WooCommerce' ) ) {
+	/**
+	 * Stub.
+	 */
+	class WooCommerce {
+
+		/**
+		 * The cart; null before it loads.
+		 *
+		 * @var WC_Cart|null
+		 */
+		public $cart = null;
+	}
+}
+if ( ! function_exists( 'WC' ) ) {
+	/**
+	 * Stub.
+	 */
+	function WC(): WooCommerce {
+		return new WooCommerce();
+	}
+}
