@@ -8,7 +8,7 @@
 define( 'WP_UNINSTALL_PLUGIN', 'performant-quantity-rules-for-woocommerce/performant-quantity-rules-for-woocommerce.php' );
 
 // WooCommerce is not a Composer dependency, so PHPStan has no WC_Product. This stub gives it the three
-// methods Rules\Store calls; at runtime the real class is loaded and this block does nothing.
+// methods Rules\Store, Rules\Resolver and Rules\StockLimit call; at runtime the real class is loaded and this block does nothing.
 if ( ! class_exists( 'WC_Product' ) ) {
 	/**
 	 * Stub for analysis only.
@@ -78,6 +78,24 @@ if ( ! class_exists( 'WC_Product' ) ) {
 		 */
 		public function get_category_ids(): array {
 			return array();
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @return bool
+		 */
+		public function is_sold_individually(): bool {
+			return false;
+		}
+
+		/**
+		 * Stub.
+		 *
+		 * @return int
+		 */
+		public function get_max_purchase_quantity(): int {
+			return -1;
 		}
 	}
 }
