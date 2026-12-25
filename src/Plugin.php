@@ -41,6 +41,7 @@ final class Plugin {
 		Storefront\InputArgs::register();
 		Storefront\AddToCart::register();
 		Storefront\CartCheck::register();
+		Blocks\StoreApiLimits::register();
 
 		if ( is_admin() ) {
 			Admin\ProductFields::register();
