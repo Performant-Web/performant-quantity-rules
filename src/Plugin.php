@@ -38,6 +38,7 @@ final class Plugin {
 		}
 
 		Rules\Resolver::register();
+		Storefront\InputArgs::register();
 
 		if ( is_admin() ) {
 			Admin\ProductFields::register();
