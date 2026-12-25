@@ -43,6 +43,10 @@ final class Plugin {
 		Storefront\CartCheck::register();
 		Blocks\StoreApiLimits::register();
 
+		if ( ! is_admin() ) {
+			Storefront\FieldFixer::register();
+		}
+
 		if ( is_admin() ) {
 			Admin\ProductFields::register();
 			Admin\CategoryFields::register();
