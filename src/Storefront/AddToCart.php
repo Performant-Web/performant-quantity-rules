@@ -55,15 +55,19 @@ final class AddToCart {
 	/**
 	 * Units of the same product or variation already in the cart, summed over every line (read from memory, no query).
 	 *
-	 * @param int $product_id   The product id.
-	 * @param int $variation_id The variation id, or 0.
+	 * @param int    $product_id   The product id.
+	 * @param int    $variation_id The variation id, or 0.
+	 * @param string $except_key   A cart line to leave out (the line being updated).
 	 */
-	private static function in_cart( int $product_id, int $variation_id ): int {
+	public static function in_cart( int $product_id, int $variation_id, string $except_key = '' ): int {
 		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
 			return 0;
 		}
 		$total = 0;
-		foreach ( WC()->cart->get_cart() as $line ) {
+		foreach ( WC()->cart->get_cart() as $key => $line ) {
+			if ( (string) $key === $except_key ) {
+				continue;
+			}
 			$same = $variation_id > 0
 				? (int) ( $line['variation_id'] ?? 0 ) === $variation_id
 				: (int) ( $line['product_id'] ?? 0 ) === $product_id && 0 === (int) ( $line['variation_id'] ?? 0 );
