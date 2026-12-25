@@ -54,5 +54,26 @@ test.describe( 'Product fields', () => {
 		const small = rowFor( page, 'Small' );
 		await expect( rowFor( page, 'Large' ).locator( 'input[name^="perfqr_variation_min"]' ) ).toHaveValue( '12' );
 		await expect( small.locator( 'input[name^="perfqr_variation_min"]' ) ).toHaveValue( '' );
+
+		// A bad value is refused with a visible message, and the earlier value stays (SPEC F2, P5).
+		// type=number would refuse 'abc' in the browser itself, so the field is made text first; the server check is what is tested.
+		const largeMin = rowFor( page, 'Large' ).locator( 'input[name^="perfqr_variation_min"]' );
+		if ( !( await largeMin.isVisible() ) ) {
+			await rowFor( page, 'Large' ).locator( 'h3' ).click();
+		}
+		await expect( largeMin ).toBeVisible();
+		await largeMin.evaluate( ( el: HTMLInputElement ) => {
+			el.type = 'text';
+		} );
+		await largeMin.fill( 'abc' );
+		await page.getByRole( 'button', { name: 'Save changes' } ).click();
+		await expect( page.getByText( 'Minimum quantity must be a whole number' ).first() ).toBeVisible();
+
+		await page.reload();
+		await page.locator( '.variations_tab a' ).click();
+		for ( const row of await page.locator( '.woocommerce_variation' ).all() ) {
+			await row.locator( 'h3' ).click();
+		}
+		await expect( rowFor( page, 'Large' ).locator( 'input[name^="perfqr_variation_min"]' ) ).toHaveValue( '12' );
 	} );
 } );
