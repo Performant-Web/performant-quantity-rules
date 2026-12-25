@@ -201,6 +201,17 @@ if ( ! function_exists( 'wc_add_notice' ) ) {
 	function wc_add_notice( string $message, string $type = 'success' ): void {
 	}
 }
+if ( ! function_exists( 'wc_get_notices' ) ) {
+	/**
+	 * Stub.
+	 *
+	 * @param string $type The notice type.
+	 * @return array<int, array{notice: string}>
+	 */
+	function wc_get_notices( string $type = '' ): array {
+		return array();
+	}
+}
 if ( ! class_exists( 'WC_Cart' ) ) {
 	/**
 	 * Stub.
