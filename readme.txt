@@ -34,6 +34,10 @@ The messages are translatable. Developers can change any of them with the `perfq
 
 Yes. The quantity selector in the Cart block steps by the rule and stops at the minimum and maximum. When a rule changes and a line in the cart no longer fits, the Cart and Checkout blocks show our message for that line, keep the quantity as it is and do not let the order be placed. A request sent straight to the Store API with a quantity off the rule is refused with an error code starting `perfqr_` and the cart is left unchanged.
 
+= Where do the rules not apply? =
+
+Rules apply to the storefront: the product page, the cart, the checkout and the Cart and Checkout blocks. Orders created in the admin, orders created through the REST API outside the Store API, imports, subscription renewals and orders other plugins create in code are not checked, so the store can always make an order by hand.
+
 == Changelog ==
 
 = 0.1.0 =
