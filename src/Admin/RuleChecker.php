@@ -213,17 +213,7 @@ final class RuleChecker {
 			'test'        => self::TEST_ID,
 		);
 
-		$ids     = self::candidate_ids();
-		$capped  = count( $ids ) > self::CHECK_CAP;
-		$ids     = array_slice( $ids, 0, self::CHECK_CAP );
-		$found   = array();
-		$checked = array_filter( array_map( 'wc_get_product', $ids ) );
-		foreach ( $checked as $product ) {
-			$problems = self::problems( $product );
-			if ( $problems ) {
-				$found[] = array( $product, (string) reset( $problems ) );
-			}
-		}
+		list( $found, $capped ) = self::scan();
 
 		$note = $capped ? '<p>' . esc_html(
 			/* translators: %d: how many products were checked. */
@@ -239,6 +229,26 @@ final class RuleChecker {
 		$result['description'] = self::list_html( $found ) . $note;
 		$result['actions']     = '<p>' . self::learn_more() . '</p>';
 		return $result;
+	}
+
+	/**
+	 * Check the first products by ID, up to the check cap. Shared by the Site Health test and the Info section.
+	 *
+	 * @return array{0: array<int, array{0: \WC_Product, 1: string}>, 1: bool} Products with a problem and their first
+	 *                                                                        problem, and whether the cap was reached.
+	 */
+	public static function scan(): array {
+		$ids     = self::candidate_ids();
+		$capped  = count( $ids ) > self::CHECK_CAP;
+		$found   = array();
+		$checked = array_filter( array_map( 'wc_get_product', array_slice( $ids, 0, self::CHECK_CAP ) ) );
+		foreach ( $checked as $product ) {
+			$problems = self::problems( $product );
+			if ( $problems ) {
+				$found[] = array( $product, (string) reset( $problems ) );
+			}
+		}
+		return array( $found, $capped );
 	}
 
 	/**

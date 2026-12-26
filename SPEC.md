@@ -155,7 +155,7 @@ What v0.1 does, all of it free.
    - [x] Given a maximum below the minimum, or a minimum that no multiple of the step can satisfy inside the maximum (minimum 10, maximum 11, step 6), then the warning names the field.
    - [x] Given any such product, then the Site Health test "Quantity rules that cannot be met" lists it, with a link to its editor.
    - [x] Given no such product, then the test passes.
-   - [ ] Given the owner chooses "Copy diagnostics" in the Site Health info section, then the text holds the plugin, WooCommerce and theme versions and the number of rules, and no product names.
+   - [x] Given the owner chooses "Copy diagnostics" in the Site Health info section, then the text holds the plugin, WooCommerce and theme versions and the number of rules, and no product names.
 9. **F9 Stock wins for the last units.**
    - [ ] Given a minimum of 6, 4 in stock and backorders off, when the shopper opens the product, then the page says "Only 4 left" and allows 1 to 4.
    - [ ] Given a step of 6 and 4 in stock, then 1 to 4 are allowed.
@@ -247,7 +247,7 @@ For developers: function `perfqr_get_rules( $product )`; filters `perfqr_rules` 
 | P2, F7 | Playwright `theme-replaces-input.spec` with a fixture theme | Invalid quantities are refused though the field has no attributes |
 | P3, F2, F3 | PHPUnit `ResolverTest` | Precedence variation, product, category, ancestor; several categories give highest minimum, lowest maximum, LCM step |
 | P4 | PHPUnit `NoPaidGateTest` | Category and variation rules work with no key or account |
-| P5, F8 | PHPUnit `RuleCheckerTest`; Playwright `site-health.spec` | Unmeetable rules are listed; diagnostics hold no product names |
+| P5, F8 | PHPUnit `RuleCheckerTest`, `DiagnosticsTest`; Playwright `site-health.spec` | Unmeetable rules are listed; diagnostics hold no product names |
 | F1 | PHPUnit `ProductFieldsTest` | Valid values saved; bad values rejected; no save without nonce or capability |
 | F4 | PHPUnit `AddToCartTest`; Playwright `add-to-cart.spec` (page and AJAX) | Refusal, message and unchanged cart for minimum, maximum, step and quantity already in the cart |
 | F5 | Playwright `classic-cart.spec` | Update refused; changed rule flags the line and blocks checkout without changing the quantity |
