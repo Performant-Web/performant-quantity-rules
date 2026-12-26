@@ -119,36 +119,36 @@ What v0.1 does, all of it free.
 ## 8. User flows and acceptance criteria
 
 1. **F1 Set a rule on a product.** Product data → "Quantity rules" fields: minimum, maximum, multiple of. Blank means no rule for that field.
-   - [ ] Given a simple product, when the owner saves minimum 6, maximum 60, multiple of 6, then the values are stored and the product page shows a quantity field starting at 6 with step 6 and maximum 60.
-   - [ ] Given the owner types a minimum of 0, a negative number, text or a decimal, when saving, then the value is rejected with a message and nothing is stored.
+   - [x] Given a simple product, when the owner saves minimum 6, maximum 60, multiple of 6, then the values are stored and the product page shows a quantity field starting at 6 with step 6 and maximum 60.
+   - [x] Given the owner types a minimum of 0, a negative number, text or a decimal, when saving, then the value is rejected with a message and nothing is stored.
    - [x] Given a minimum of 10 and a maximum of 5, when saving, then the owner is warned (F8) and the fields are kept as typed.
-   - [ ] Given a user without `edit_products`, when posting the fields, then nothing is saved (nonce and capability).
+   - [x] Given a user without `edit_products`, when posting the fields, then nothing is saved (nonce and capability).
 2. **F2 Set a rule on a variation.** Each variation has the same three fields, blank by default.
-   - [ ] Given a product rule of minimum 6 and a variation with minimum 12, when the shopper picks that variation, then the quantity field shows minimum 12, and the other variations still show 6.
-   - [ ] Given a variation field is blank, when the shopper picks it, then it inherits the product's value for that field, field by field.
-   - [ ] Given a variable product, when two variations of it are in the cart, then each line is checked on its own, and the product's total across variations is not limited (§7).
+   - [x] Given a product rule of minimum 6 and a variation with minimum 12, when the shopper picks that variation, then the quantity field shows minimum 12, and the other variations still show 6.
+   - [x] Given a variation field is blank, when the shopper picks it, then it inherits the product's value for that field, field by field.
+   - [x] Given a variable product, when two variations of it are in the cart, then each line is checked on its own, and the product's total across variations is not limited (§7).
 3. **F3 Set a rule on a category.** The category screen has the same three fields. Precedence for each field: the variation, then the product, then its categories. With several categories, the highest minimum, the lowest maximum, and the least common multiple of the steps apply.
    - [ ] Given a category minimum of 4 and a product in it with no minimum, when added to the cart with 3, then it is refused; with 4 it is accepted.
-   - [ ] Given a product minimum of 2 in that category, when added with 2, then it is accepted: the product's own value wins over the category's.
-   - [ ] Given a product in two categories with steps 4 and 6, then the step is 12.
-   - [ ] Given a child category with no rule, then it inherits its parent's rule (nearest ancestor with a value).
+   - [x] Given a product minimum of 2 in that category, when added with 2, then it is accepted: the product's own value wins over the category's.
+   - [x] Given a product in two categories with steps 4 and 6, then the step is 12.
+   - [x] Given a child category with no rule, then it inherits its parent's rule (nearest ancestor with a value).
 4. **F4 Product page and add to cart.** A rule is checked in the page's input and again on the server.
-   - [ ] Given a minimum of 6, when the page loads, then the quantity field's value, `min`, `max` and `step` attributes match the rule.
-   - [ ] Given a theme that replaces the field, or a request made without the field, when adding 4 of a product with minimum 6, then the add is refused, the cart is unchanged, and the message says "<Product> has a minimum of 6. Please choose 6 or more." (the exact words are final in the first PR and kept in the readme and FAQ).
-   - [ ] Given a step of 6, when adding 8, then the message names the nearest allowed quantities, 6 and 12.
-   - [ ] Given 40 of a product with maximum 50 in the cart, when adding 20, then the add is refused with the message naming how many more may be added (10), and the cart is unchanged.
-   - [ ] Given add to cart by AJAX on the shop or category page, when the quantity is refused, then the shopper sees the message in the usual WooCommerce notice area, and no item is added.
+   - [x] Given a minimum of 6, when the page loads, then the quantity field's value, `min`, `max` and `step` attributes match the rule.
+   - [x] Given a theme that replaces the field, or a request made without the field, when adding 4 of a product with minimum 6, then the add is refused, the cart is unchanged, and the message says "<Product> has a minimum of 6. Please choose 6 or more." (the exact words are final in the first PR and kept in the readme and FAQ).
+   - [x] Given a step of 6, when adding 8, then the message names the nearest allowed quantities, 6 and 12.
+   - [x] Given 40 of a product with maximum 50 in the cart, when adding 20, then the add is refused with the message naming how many more may be added (10), and the cart is unchanged.
+   - [x] Given add to cart by AJAX on the shop or category page, when the quantity is refused, then the shopper sees the message in the usual WooCommerce notice area, and no item is added.
 5. **F5 Cart page (classic and block).** Quantity changes in the cart.
-   - [ ] Given a cart line of 12 with step 6, when the shopper sets 10 on the classic cart, then the update is refused with a message and the line stays at 12.
-   - [ ] Given the Cart block, when the shopper uses the quantity selector, then it uses the rule's minimum, maximum and step (from the Store API), and a request made directly to the Store API with a bad quantity gets an error and the cart is unchanged.
-   - [ ] Given a rule is changed by the owner while a shopper's cart holds a quantity that no longer fits, when the shopper opens the cart or checkout, then the line is flagged with a message, checkout is blocked, and the quantity is not changed (Must never 2).
+   - [x] Given a cart line of 12 with step 6, when the shopper sets 10 on the classic cart, then the update is refused with a message and the line stays at 12.
+   - [x] Given the Cart block, when the shopper uses the quantity selector, then it uses the rule's minimum, maximum and step (from the Store API), and a request made directly to the Store API with a bad quantity gets an error and the cart is unchanged.
+   - [x] Given a rule is changed by the owner while a shopper's cart holds a quantity that no longer fits, when the shopper opens the cart or checkout, then the line is flagged with a message, checkout is blocked, and the quantity is not changed (Must never 2).
 6. **F6 Checkout.** The last check before an order exists.
-   - [ ] Given the classic checkout, when the cart holds a quantity that breaks a rule, then the order is not created, and the message names the line.
-   - [ ] Given the Checkout block, when the cart holds a quantity that breaks a rule, then the Store API refuses the order with an error that names the line.
-   - [ ] Given an order made in the admin with any quantity, then it is created (§11).
+   - [x] Given the classic checkout, when the cart holds a quantity that breaks a rule, then the order is not created, and the message names the line.
+   - [x] Given the Checkout block, when the cart holds a quantity that breaks a rule, then the Store API refuses the order with an error that names the line.
+   - [x] Given an order made in the admin with any quantity, then it is created (§11).
 7. **F7 Themes and builders that replace the quantity input.** Server rules do not depend on the input.
-   - [ ] Given a test theme that prints its own quantity field without our attributes, when adding an invalid quantity, then F4's refusal applies.
-   - [ ] Given a page with a rule product and a theme field, then a small script sets `min`, `max` and `step` on that field only on pages with a rule product, and the page works without it (§10).
+   - [x] Given a test theme that prints its own quantity field without our attributes, when adding an invalid quantity, then F4's refusal applies.
+   - [x] Given a page with a rule product and a theme field, then a small script sets `min`, `max` and `step` on that field only on pages with a rule product, and the page works without it (§10).
    - [ ] Given a block theme and a classic theme, both in the CI matrix, then F4 to F6 pass on each.
 8. **F8 Editor warning, Site Health and diagnostics.**
    - [ ] Given a minimum above the product's stock with backorders off, when the owner saves, then a warning appears in the editor: "The minimum is higher than the stock, so the stock decides (F9)."
@@ -157,12 +157,12 @@ What v0.1 does, all of it free.
    - [x] Given no such product, then the test passes.
    - [x] Given the owner chooses "Copy diagnostics" in the Site Health info section, then the text holds the plugin, WooCommerce and theme versions and the number of rules, and no product names.
 9. **F9 Stock wins for the last units.**
-   - [ ] Given a minimum of 6, 4 in stock and backorders off, when the shopper opens the product, then the page says "Only 4 left" and allows 1 to 4.
-   - [ ] Given a step of 6 and 4 in stock, then 1 to 4 are allowed.
-   - [ ] Given a minimum of 6 and 4 in stock with backorders on, then the rule applies: 6 or more.
-   - [ ] Given the shopper's cart already holds 3 of 4 in stock, then 1 more is allowed.
+   - [x] Given a minimum of 6, 4 in stock and backorders off, when the shopper opens the product, then the page says "Only 4 left" and allows 1 to 4.
+   - [x] Given a step of 6 and 4 in stock, then 1 to 4 are allowed.
+   - [x] Given a minimum of 6 and 4 in stock with backorders on, then the rule applies: 6 or more.
+   - [x] Given the shopper's cart already holds 3 of 4 in stock, then 1 more is allowed.
 10. **F10 A calculator reads the step.** (Developer feature.)
-    - [ ] Given `perfqr_get_rules( $product )`, then it returns `min`, `max` and `step` as integers or null, after precedence and before stock.
+    - [x] Given `perfqr_get_rules( $product )`, then it returns `min`, `max` and `step` as integers or null, after precedence and before stock.
     - [ ] Given Quantity Calculator is active, then its "sold in multiples of" defaults to this step for products that have one (tested in the calculator's repo).
 
 ## 9. Design
