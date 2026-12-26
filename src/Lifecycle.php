@@ -1,6 +1,7 @@
 <?php
 /**
- * Activation, deactivation, the WooCommerce notice and the Site Health diagnostics (SPEC §14, CORE C1, C8, C12).
+ * Activation, deactivation, uninstall, the keep-data setting, the WooCommerce notice and the Site Health
+ * diagnostics (SPEC §14, CORE C1, C8, C12).
  *
  * @package Performant\QuantityRules
  */
@@ -14,6 +15,12 @@ namespace Performant\QuantityRules;
 final class Lifecycle {
 
 	private const SECTION = 'performant-quantity-rules';
+
+	private const KEEP_DATA = 'perfqr_keep_data';
+
+	private const POST_META = array( '_perfqr_min', '_perfqr_max', '_perfqr_step' );
+
+	private const TERM_META = array( 'perfqr_min', 'perfqr_max', 'perfqr_step' );
 
 	/**
 	 * Activation. Stores nothing, schedules nothing and makes no request. Nothing is per site, so network
@@ -31,6 +38,80 @@ final class Lifecycle {
 	 * @return void
 	 */
 	public static function deactivate() {
+	}
+
+	/**
+	 * Uninstall, called from uninstall.php without booting the plugin. On every site that has not ticked
+	 * "Keep quantity rules", removes our post meta, term meta and option. Products, variations, categories and
+	 * orders are never deleted or changed (SPEC §14, §11: per site).
+	 *
+	 * @return void
+	 */
+	public static function uninstall() {
+		if ( ! is_multisite() ) {
+			self::uninstall_site();
+			return;
+		}
+		foreach ( get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		) as $blog_id ) {
+			switch_to_blog( (int) $blog_id );
+			self::uninstall_site();
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Remove our data from the current site, unless it chose to keep it.
+	 *
+	 * @return void
+	 */
+	private static function uninstall_site() {
+		if ( 'yes' === get_option( self::KEEP_DATA ) ) {
+			return;
+		}
+		foreach ( self::POST_META as $key ) {
+			delete_post_meta_by_key( $key );
+		}
+		foreach ( self::TERM_META as $key ) {
+			delete_metadata( 'term', 0, $key, '', true );
+		}
+		delete_option( self::KEEP_DATA );
+	}
+
+	/**
+	 * Add the "Keep quantity rules" box to WooCommerce > Settings > Products > General. WooCommerce's settings
+	 * API saves it, with its own nonce and the manage_woocommerce capability. No settings page of ours (SPEC §9).
+	 *
+	 * @param mixed  $settings The section's settings; another plugin's filter may have broken the array.
+	 * @param string $section  The section id; '' is General.
+	 * @return mixed
+	 */
+	public static function settings( $settings, $section = '' ) {
+		if ( '' !== $section || ! is_array( $settings ) ) {
+			return $settings;
+		}
+		$settings[] = array(
+			'type'  => 'title',
+			'title' => __( 'Quantity rules', 'performant-quantity-rules-for-woocommerce' ),
+			'id'    => 'perfqr_options',
+		);
+		$settings[] = array(
+			'id'       => self::KEEP_DATA,
+			'type'     => 'checkbox',
+			'title'    => __( 'Keep data on uninstall', 'performant-quantity-rules-for-woocommerce' ),
+			'desc'     => __( 'Keep quantity rules when the plugin is deleted', 'performant-quantity-rules-for-woocommerce' ),
+			'default'  => 'no',
+			'autoload' => false,
+		);
+		$settings[] = array(
+			'type' => 'sectionend',
+			'id'   => 'perfqr_options',
+		);
+		return $settings;
 	}
 
 	/**
@@ -54,12 +135,13 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Hook the Site Health Info section. Called from Plugin::boot() in the admin, after the WooCommerce gate.
+	 * Hook the Site Health Info section and the keep-data setting. Called from Plugin::boot() in the admin, after the WooCommerce gate.
 	 *
 	 * @return void
 	 */
 	public static function register() {
 		add_filter( 'debug_information', array( self::class, 'debug_information' ) );
+		add_filter( 'woocommerce_get_settings_products', array( self::class, 'settings' ), 10, 2 );
 	}
 
 	/**
@@ -116,7 +198,7 @@ final class Lifecycle {
 	private static function rule_count_fields(): array {
 		list( $found, $capped ) = Admin\RuleChecker::scan();
 		$unmeetable             = $capped ? __( '500 or more', 'performant-quantity-rules-for-woocommerce' ) : (string) count( $found );
-		$keep                   = 'yes' === get_option( 'perfqr_keep_data' ) ? __( 'Yes', 'performant-quantity-rules-for-woocommerce' ) : __( 'No', 'performant-quantity-rules-for-woocommerce' );
+		$keep                   = 'yes' === get_option( self::KEEP_DATA ) ? __( 'Yes', 'performant-quantity-rules-for-woocommerce' ) : __( 'No', 'performant-quantity-rules-for-woocommerce' );
 
 		return array(
 			'products_with_rule'   => array(

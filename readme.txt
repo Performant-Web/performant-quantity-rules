@@ -38,6 +38,10 @@ Yes. The quantity selector in the Cart block steps by the rule and stops at the 
 
 Rules apply to the storefront: the product page, the cart, the checkout and the Cart and Checkout blocks. Orders created in the admin, orders created through the REST API outside the Store API, imports, subscription renewals and orders other plugins create in code are not checked, so the store can always make an order by hand.
 
+= What happens to my rules when I delete the plugin? =
+
+Deactivating keeps everything. Deleting the plugin removes the minimum, maximum and multiple-of values from products, variations and categories, and the plugin's one setting, on every site of a network. To keep them, tick "Keep quantity rules when the plugin is deleted" in WooCommerce > Settings > Products before deleting; on a network, each site has its own box. Products, categories and orders are never deleted or changed.
+
 = Can other plugins read the rules? =
 
 Yes. Call `perfqr_get_rules( $product )` with a product or variation object, or with its id. Check first with `function_exists( 'perfqr_get_rules' )`, because the function exists only when WooCommerce is active. It returns an array with `min`, `max` and `step`, each a whole number or null (no rule). The rule is the one that applies after the variation, product and category precedence, before stock is considered.
@@ -48,6 +52,7 @@ Yes. Call `perfqr_get_rules( $product )` with a product or variation object, or 
 
 = 0.1.0 =
 * In development.
+* Uninstall removes the quantity rules and the plugin's setting on every site, unless "Keep quantity rules when the plugin is deleted" is ticked in WooCommerce > Settings > Products. Products, categories and orders are never touched.
 * Cart and Checkout blocks: quantities off the rule are refused in the Store API, with our message.
 * Quantity rules fields (minimum, maximum, multiple of) on products and variations.
 * Needs WooCommerce 10.7 or newer. Without it, a notice shows on the Plugins screen and no rules are enforced. Deactivation keeps all data.

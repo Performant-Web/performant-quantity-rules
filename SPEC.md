@@ -271,13 +271,13 @@ Edge cases to test: a variable product with the rule only on one variation; a pr
 - **Install:** a requirement check that shows a notice on the Plugins screen, and does nothing else, when WooCommerce is missing or too old. Rules are blank until set.
 - **Upgrade:** meta keys never change name; a later version adds, never renames. No upgrade is needed from 0.1.
 - **Deactivate:** keeps all data; the rules stop being enforced.
-- **Uninstall:** removes all rule meta and options, unless "Keep data on uninstall" was ticked; products and orders are never touched. Where the "Keep data" tick box lives, with no settings page, is open (§15 item 3).
+- **Uninstall:** removes all rule meta and options on every site, unless that site ticked "Keep data on uninstall"; products and orders are never touched. The tick box ("Keep quantity rules when the plugin is deleted", unticked by default) is in WooCommerce → Settings → Products → General, under "Quantity rules", added by `Lifecycle` (§15 item 3, provisional until the release gate).
 
 ## 15. Open questions
 
 1. The developer verifies each classic hook in §9 against the current WooCommerce release, and which of them an AJAX add to cart on a shop page passes through. Resolved by the developer, in the first PR, with a test per hook.
 2. WooCommerce core has no setting for minimum, maximum or step: `woocommerce_quantity_input_args` and the Store API filters are the extension points, and stock sets the maximum (read from `QuantityLimits`, 2026-12-25). The developer confirms no newer core feature (a native Cart block rule) exists in the release being built against.
-3. Where the "Keep data on uninstall" box lives with no settings page. Resolved by the developer; the planner records it in the issue's Decisions block.
+3. Where the "Keep data on uninstall" box lives with no settings page. Provisionally resolved (#39): WooCommerce → Settings → Products → General, a "Quantity rules" block with one checkbox; Mike reviews it at the release gate.
 4. Whether the Cart block's quantity selector shows the message from the Store API error or a generic one. The developer checks on the current release and records the result in the readme.
 5. Exact behaviour with a theme that replaces the add-to-cart form entirely (a builder's own widget). The developer lists the builders tested in the compatibility section of the readme.
 

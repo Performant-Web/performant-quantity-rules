@@ -1,6 +1,6 @@
 <?php
 /**
- * Activation, deactivation and the WooCommerce notice (SPEC §14, CORE C1, C12).
+ * Activation, deactivation, the WooCommerce notice, the keep-data setting and uninstall (SPEC §14, CORE C1, C12).
  *
  * @package Performant\QuantityRules
  */
@@ -18,6 +18,96 @@ class LifecycleTest extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		require_once ABSPATH . 'wp-admin/includes/screen.php';
+	}
+
+	public function tear_down() {
+		remove_filter( 'woocommerce_get_settings_products', array( Lifecycle::class, 'settings' ) );
+		delete_option( 'perfqr_keep_data' );
+		parent::tear_down();
+	}
+
+	public function test_keep_data_box_is_in_the_general_products_section_only() {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce.' );
+		}
+		Lifecycle::register();
+
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's filter.
+		$general   = array_column( apply_filters( 'woocommerce_get_settings_products', array(), '' ), null, 'id' );
+		$inventory = array_column( apply_filters( 'woocommerce_get_settings_products', array(), 'inventory' ), null, 'id' );
+		// phpcs:enable
+
+		$this->assertArrayHasKey( 'perfqr_keep_data', $general );
+		$this->assertSame( 'checkbox', $general['perfqr_keep_data']['type'] );
+		$this->assertSame( 'no', $general['perfqr_keep_data']['default'] );
+		$this->assertFalse( $general['perfqr_keep_data']['autoload'] );
+		$this->assertArrayNotHasKey( 'perfqr_keep_data', $inventory );
+	}
+
+	public function test_uninstall_removes_rules_and_the_option_but_no_product_or_order() {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce.' );
+		}
+		$ids = $this->store_rules();
+		update_option( 'perfqr_keep_data', 'no', false );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( array(), $this->leftover_meta() );
+		$this->assertFalse( get_option( 'perfqr_keep_data' ) );
+		$this->assertSame( array(), $this->perfqr_option_names() );
+		$this->assertInstanceOf( \WP_Post::class, get_post( $ids['product'] ) );
+		$this->assertInstanceOf( \WP_Post::class, get_post( $ids['variation'] ) );
+		$this->assertInstanceOf( \WP_Term::class, get_term( $ids['term'], 'product_cat' ) );
+		$this->assertInstanceOf( \WC_Order::class, wc_get_order( $ids['order'] ) );
+	}
+
+	public function test_uninstall_keeps_everything_when_keep_data_is_ticked() {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce.' );
+		}
+		$ids = $this->store_rules();
+		update_option( 'perfqr_keep_data', 'yes', false );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( '2', get_post_meta( $ids['product'], '_perfqr_min', true ) );
+		$this->assertSame( '10', get_post_meta( $ids['product'], '_perfqr_max', true ) );
+		$this->assertSame( '2', get_post_meta( $ids['product'], '_perfqr_step', true ) );
+		$this->assertSame( '3', get_post_meta( $ids['variation'], '_perfqr_min', true ) );
+		$this->assertSame( '4', get_term_meta( $ids['term'], 'perfqr_min', true ) );
+		$this->assertSame( '20', get_term_meta( $ids['term'], 'perfqr_max', true ) );
+		$this->assertSame( '4', get_term_meta( $ids['term'], 'perfqr_step', true ) );
+		$this->assertSame( 'yes', get_option( 'perfqr_keep_data' ) );
+	}
+
+	public function test_uninstall_on_a_network_honours_each_sites_choice() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs a multisite run (bin/check runs one).' );
+		}
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce.' );
+		}
+		$remove = self::factory()->blog->create();
+		$keep   = self::factory()->blog->create();
+		$on     = array(
+			$remove => $this->rules_on( $remove, 'no' ),
+			$keep   => $this->rules_on( $keep, 'yes' ),
+		);
+
+		Lifecycle::uninstall();
+
+		switch_to_blog( $remove );
+		$this->assertSame( array(), $this->leftover_meta() );
+		$this->assertFalse( get_option( 'perfqr_keep_data' ) );
+		$this->assertInstanceOf( \WP_Post::class, get_post( $on[ $remove ]['post'] ) );
+		restore_current_blog();
+
+		switch_to_blog( $keep );
+		$this->assertSame( '5', get_post_meta( $on[ $keep ]['post'], '_perfqr_min', true ) );
+		$this->assertSame( '5', get_term_meta( $on[ $keep ]['term'], 'perfqr_min', true ) );
+		$this->assertSame( 'yes', get_option( 'perfqr_keep_data' ) );
+		restore_current_blog();
 	}
 
 	public function test_activation_stores_nothing_and_makes_no_request() {
@@ -78,6 +168,74 @@ class LifecycleTest extends WP_UnitTestCase {
 
 		$this->assertSame( $main_before, $this->perfqr_option_names() );
 		$this->assertSame( $site_before, $this->perfqr_option_names_on( $site ) );
+	}
+
+	/**
+	 * A product, a variation and a category with rule meta, and an order.
+	 *
+	 * @return array{product: int, variation: int, term: int, order: int}
+	 */
+	private function store_rules() {
+		$product = new \WC_Product_Variable();
+		$product->set_name( 'Ruled' );
+		$product->update_meta_data( '_perfqr_min', '2' );
+		$product->update_meta_data( '_perfqr_max', '10' );
+		$product->update_meta_data( '_perfqr_step', '2' );
+		$product->save();
+
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $product->get_id() );
+		$variation->update_meta_data( '_perfqr_min', '3' );
+		$variation->save();
+
+		$term = self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		update_term_meta( $term, 'perfqr_min', 4 );
+		update_term_meta( $term, 'perfqr_max', 20 );
+		update_term_meta( $term, 'perfqr_step', 4 );
+
+		$order = wc_create_order();
+
+		return array(
+			'product'   => $product->get_id(),
+			'variation' => $variation->get_id(),
+			'term'      => $term,
+			'order'     => $order->get_id(),
+		);
+	}
+
+	/**
+	 * A post and a category with a rule on another site, and that site's keep-data answer.
+	 *
+	 * @param int    $blog_id Site ID.
+	 * @param string $keep    'yes' or 'no'.
+	 * @return array{post: int, term: int}
+	 */
+	private function rules_on( $blog_id, $keep ) {
+		switch_to_blog( $blog_id );
+		$post = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		update_post_meta( $post, '_perfqr_min', 5 );
+		$term = wp_insert_term( 'Ruled ' . $blog_id, 'product_cat' );
+		update_term_meta( $term['term_id'], 'perfqr_min', 5 );
+		update_option( 'perfqr_keep_data', $keep, false );
+		restore_current_blog();
+		return array(
+			'post' => $post,
+			'term' => $term['term_id'],
+		);
+	}
+
+	/**
+	 * Our post and term meta keys left on the current site.
+	 *
+	 * @return string[]
+	 */
+	private function leftover_meta() {
+		global $wpdb;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A test reads what the plugin stored.
+		$post = $wpdb->get_col( "SELECT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE '\\_perfqr\\_%'" );
+		$term = $wpdb->get_col( "SELECT meta_key FROM {$wpdb->termmeta} WHERE meta_key LIKE 'perfqr\\_%'" );
+		// phpcs:enable
+		return array_merge( $post, $term );
 	}
 
 	/**
