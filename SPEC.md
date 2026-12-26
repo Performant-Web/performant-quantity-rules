@@ -121,7 +121,7 @@ What v0.1 does, all of it free.
 1. **F1 Set a rule on a product.** Product data → "Quantity rules" fields: minimum, maximum, multiple of. Blank means no rule for that field.
    - [ ] Given a simple product, when the owner saves minimum 6, maximum 60, multiple of 6, then the values are stored and the product page shows a quantity field starting at 6 with step 6 and maximum 60.
    - [ ] Given the owner types a minimum of 0, a negative number, text or a decimal, when saving, then the value is rejected with a message and nothing is stored.
-   - [ ] Given a minimum of 10 and a maximum of 5, when saving, then the owner is warned (F8) and the fields are kept as typed.
+   - [x] Given a minimum of 10 and a maximum of 5, when saving, then the owner is warned (F8) and the fields are kept as typed.
    - [ ] Given a user without `edit_products`, when posting the fields, then nothing is saved (nonce and capability).
 2. **F2 Set a rule on a variation.** Each variation has the same three fields, blank by default.
    - [ ] Given a product rule of minimum 6 and a variation with minimum 12, when the shopper picks that variation, then the quantity field shows minimum 12, and the other variations still show 6.
@@ -152,9 +152,9 @@ What v0.1 does, all of it free.
    - [ ] Given a block theme and a classic theme, both in the CI matrix, then F4 to F6 pass on each.
 8. **F8 Editor warning, Site Health and diagnostics.**
    - [ ] Given a minimum above the product's stock with backorders off, when the owner saves, then a warning appears in the editor: "The minimum is higher than the stock, so the stock decides (F9)."
-   - [ ] Given a maximum below the minimum, or a minimum that no multiple of the step can satisfy inside the maximum (minimum 10, maximum 11, step 6), then the warning names the field.
-   - [ ] Given any such product, then the Site Health test "Quantity rules that cannot be met" lists it, with a link to its editor.
-   - [ ] Given no such product, then the test passes.
+   - [x] Given a maximum below the minimum, or a minimum that no multiple of the step can satisfy inside the maximum (minimum 10, maximum 11, step 6), then the warning names the field.
+   - [x] Given any such product, then the Site Health test "Quantity rules that cannot be met" lists it, with a link to its editor.
+   - [x] Given no such product, then the test passes.
    - [ ] Given the owner chooses "Copy diagnostics" in the Site Health info section, then the text holds the plugin, WooCommerce and theme versions and the number of rules, and no product names.
 9. **F9 Stock wins for the last units.**
    - [ ] Given a minimum of 6, 4 in stock and backorders off, when the shopper opens the product, then the page says "Only 4 left" and allows 1 to 4.
