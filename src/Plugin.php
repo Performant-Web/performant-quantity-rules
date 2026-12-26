@@ -53,6 +53,7 @@ final class Plugin {
 			Admin\ProductFields::register();
 			Admin\CategoryFields::register();
 			Admin\RuleChecker::register();
+			Lifecycle::register();
 		}
 
 		/**

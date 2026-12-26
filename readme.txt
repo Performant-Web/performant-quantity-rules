@@ -51,4 +51,5 @@ Yes. Call `perfqr_get_rules( $product )` with a product or variation object, or 
 * Cart and Checkout blocks: quantities off the rule are refused in the Store API, with our message.
 * Quantity rules fields (minimum, maximum, multiple of) on products and variations.
 * Needs WooCommerce 10.7 or newer. Without it, a notice shows on the Plugins screen and no rules are enforced. Deactivation keeps all data.
+* Tools > Site Health > Info has a Performant Quantity Rules section for support: plugin, WooCommerce and theme versions, counts of rules, rules that cannot be met, and the keep-data setting. No product or category names.
 * A theme that replaces the quantity field still gets the rule: a small script sets its minimum, maximum and step on product pages that have a rule, and nowhere else.
