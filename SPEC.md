@@ -67,6 +67,8 @@ Read on 2026-12-25 from the WordPress.org plugin API and plugin pages; no plugin
 | `%remaining_value%` and `%excess_value%` in messages | v0.1: the messages name the rule and the nearest allowed quantity | F4 |
 | *Listed as paid:* limits for categories | v0.1, free | F3 |
 | *Listed as paid:* limits for groups of products and for attributes; infinite groups | later (groups) / not doing (attributes) | §7 |
+| **v0.2:** their "products in the cart" limit | **v0.2:** a minimum and a maximum for the whole cart's quantity (not its cost) | F11 |
+| **v0.2:** their groups of products | **v0.2: not yet.** Groups need a new kind of stored data, which waits for the owner's decision (see the pull request); the category total (F12) covers the common case | §7 |
 
 ## 5. Search keywords
 
@@ -115,6 +117,20 @@ What v0.1 does, all of it free.
 - **A settings page:** every setting lives on the product or the category; messages change through filters (design-guidance 13).
 - **Editable message text on a screen:** the messages are translatable and filterable.
 - **Decimal quantities:** WooCommerce's own cart works in whole numbers unless another plugin changes it; v0.1 rules are whole numbers.
+
+**What v0.2 adds** (all free; each line is marked **v0.2**; nothing above changes):
+
+| Capability | In v0.2 |
+| --- | --- |
+| **v0.2:** A minimum and a maximum for the quantity of the whole cart (the "limit on the whole cart" above, quantity only) | yes (F11) |
+| **v0.2:** A minimum and a maximum for the total quantity of a category's products in the cart (the "category rule that sums several products" above) | yes (F12) |
+| **v0.2:** A rule per user role, on a product or a category (the "rule per user role" above) | yes (F13) |
+
+**v0.2, still not doing:**
+- **A limit on the cart's cost:** stays "not doing" (§4).
+- **Rules on attributes:** stays "not doing" (§4).
+- **Groups of products:** still later. A group is a new kind of stored data that uninstall would have to delete; it waits for the owner (pull request, "Decisions for Mike").
+- **A rule per individual customer:** a role is read from the signed-in user when needed and nothing about the person is stored; a per-customer rule would store who the customer is.
 
 ## 8. User flows and acceptance criteria
 
@@ -165,6 +181,30 @@ What v0.1 does, all of it free.
     - [x] Given `perfqr_get_rules( $product )`, then it returns `min`, `max` and `step` as integers or null, after precedence and before stock.
     - [ ] Given Quantity Calculator is active, then its "sold in multiples of" defaults to this step for products that have one (tested in the calculator's repo).
 
+11. **F11 Limit the whole cart (v0.2).** A minimum and a maximum for the total quantity of all lines in the cart, set in WooCommerce → Settings → Products → General, under "Quantity rules" (the same block as §14). Blank means no limit.
+    - [ ] Given a cart maximum of 20 and a cart holding 18, when the shopper adds 5, then the add is refused with "Your cart can hold 20 items; you can add 2 more." and the cart is unchanged (also by AJAX and the Store API).
+    - [ ] Given a cart minimum of 12 and a cart holding 8, when the shopper opens the cart or checkout, then the cart shows "Your cart needs at least 12 items; add 4 more." and checkout is blocked. Adding to the cart is never refused because of the minimum, and no quantity is changed (Must never 2).
+    - [ ] Given a cart minimum and every item in the cart is already at the stock available, then the minimum still applies, because the shopper can add other products; the message says how many more are needed (§15 item 6).
+    - **Empty:** no cart limit set, then nothing changes and no query is made. An empty cart is not flagged by the minimum.
+    - **Error:** a minimum higher than the maximum, a zero, a negative number, text or a decimal is rejected on save with a message, and the old value stays.
+    - **Permission:** the fields save only with a nonce and `manage_woocommerce`; without it nothing is saved.
+12. **F12 Limit a category's total (v0.2).** The category screen gets two more fields: "Total minimum" and "Total maximum", the quantity across all products of that category (and its child categories) in the cart. F3's per-line fields are unchanged.
+    - [ ] Given a category total maximum of 10 with 6 in the cart from product A, when the shopper adds 5 of product B in that category, then the add is refused with a message naming the category and "you can add 4 more", and the cart is unchanged.
+    - [ ] Given a category total minimum of 10 with 6 in the cart, when the shopper opens the cart or checkout, then the line group is flagged, "Add 4 more from <Category>.", checkout is blocked and no quantity is changed. The add to cart is not refused for the minimum.
+    - [ ] Given a product in two categories that each have a total, then it counts toward both; both are checked.
+    - [ ] Given a child category with no total, then it counts toward its nearest ancestor's total (as in F3).
+    - **Empty:** a category with blank totals adds no check. A cart with no product from the category is not flagged by the minimum.
+    - **Error:** a total minimum above the total maximum, or a bad value, is rejected on save as in F1.
+    - **Permission:** saved only with a nonce and `manage_product_terms`.
+13. **F13 A rule per user role (v0.2).** Product data and the category screen get a "Rules for roles" table: a row per role with minimum, maximum and multiple of. A guest is the role "guest" (the visitor is not logged in).
+    - [ ] Given a product with minimum 6 and a row "wholesale_customer: minimum 24", when a shopper with that role adds 12, then it is refused with "…a minimum of 24…"; for a customer with no row, 6 is accepted.
+    - [ ] Given a user with two roles that both have rows, then the highest minimum, the lowest maximum and the least common multiple of the steps apply (as in F3).
+    - [ ] Given a role row with a blank field, then that field falls back to the same level's general value, then to F3's order (variation, product, categories); a role row never makes the page ignore the general rule for another field.
+    - [ ] Given a page cache that serves a product page built for another role, when the shopper adds a quantity, then the server applies the shopper's own role rules (Must never 1).
+    - **Empty:** no role rows means the rule is exactly as in v0.1; the table starts with no rows.
+    - **Error:** an unknown role, a duplicate role, or a bad value is rejected on save with a message and nothing in the table is changed.
+    - **Permission:** saved only with a nonce and `edit_products` (products) or `manage_product_terms` (categories).
+
 ## 9. Design
 
 **Components** (one job each):
@@ -185,6 +225,10 @@ What v0.1 does, all of it free.
 | 12 | `Storefront\FieldFixer` | A small script that sets attributes on a theme's own quantity field, only on pages with a rule | 7 |
 | 13 | `Api` | `perfqr_get_rules()` and the filters in §9 below | 2 |
 | 14 | `Lifecycle` | Requirement check, activation, uninstall, diagnostics | WordPress |
+| 15 | `Rules\RoleRules` (**v0.2**) | Reads the role rows of a product or category and picks the ones for the current user's roles | 1 |
+| 16 | `Rules\TotalLimits` (**v0.2**) | Adds up the cart and each category's quantity; works out what may still be added and what is missing (F11, F12). `AddToCart`, `CartCheck` and `StoreApiLimits` call it | 1, 2, 3 |
+| 17 | `Admin\RoleFields` (**v0.2**) | The "Rules for roles" table on products and categories | 1, 15 |
+| 18 | `Admin\TotalFields` (**v0.2**) | The cart limit fields in the WooCommerce settings block and the category total fields | 1 |
 
 **Data:**
 
@@ -193,14 +237,23 @@ What v0.1 does, all of it free.
 | Product and variation minimum, maximum, multiple of | post meta `_perfqr_min`, `_perfqr_max`, `_perfqr_step` | blank | Yes, unless "Keep data" is ticked |
 | Category minimum, maximum, multiple of | term meta `perfqr_min`, `perfqr_max`, `perfqr_step` | blank | Yes, unless "Keep data" is ticked |
 | Keep data on uninstall | option `perfqr_keep_data` | off | Yes |
+| **v0.2:** Cart minimum and maximum | options `perfqr_cart_min`, `perfqr_cart_max` (not autoloaded) | blank | Yes, unless "Keep data" is ticked |
+| **v0.2:** Category total minimum and maximum | term meta `perfqr_total_min`, `perfqr_total_max` | blank | Yes, unless "Keep data" is ticked |
+| **v0.2:** Role rows | post meta `_perfqr_roles` and term meta `perfqr_roles` (a list of role, minimum, maximum, step) | none | Yes, unless "Keep data" is ticked |
 
 No custom tables, no transients, no cron.
+
+**v0.2:** still no custom tables, transients or cron. Every new key starts with `_perfqr_` or `perfqr_`, so the uninstall that removes "all rule meta and options" (§14) covers them without a change to it.
 
 **Hooks and REST:** no REST routes of ours. WooCommerce hooks to verify against the current release before use (§15 item 1): `woocommerce_quantity_input_args`, `woocommerce_available_variation`, `woocommerce_add_to_cart_validation`, `woocommerce_update_cart_validation`, `woocommerce_check_cart_items`. Store API filters, read from WooCommerce's `QuantityLimits` class (trunk, 2026-12-25): `woocommerce_store_api_product_quantity_minimum`, `woocommerce_store_api_product_quantity_maximum`, `woocommerce_store_api_product_quantity_multiple_of`, `woocommerce_store_api_product_quantity_editable` and `woocommerce_store_api_cart_item_quantity_validation` (return a `WP_Error` to refuse). Each filter receives the value, the product and the cart item.
 
 For developers: function `perfqr_get_rules( $product )`; filters `perfqr_rules` (the rule array, per product), `perfqr_message` (a text, with its code and context). The step is documented as the pack size for Quantity Calculator.
 
+**v0.2 hooks:** filter `perfqr_cart_limits` (the cart minimum and maximum), filter `perfqr_user_roles` (the roles used for F13, default the signed-in user's roles, or `guest`). `perfqr_get_rules()` gains an optional second argument, the user, defaulting to the current one; its result for a user with no role rows is unchanged.
+
 **Admin UI:** one "Quantity rules" group in the General tab of Product data (simple products) and in each variation; three fields on the category add and edit screens; a notice in the editor; one Site Health test. No menu item, no settings page, no notice outside these screens.
+
+**v0.2 admin UI:** the cart limit fields in the existing "Quantity rules" block of WooCommerce → Settings → Products → General; two total fields and a "Rules for roles" table on the category screens; the same table in Product data. Still no menu item and no settings page of our own.
 
 **Component → flows map** (QUALITY.md §8, item 6):
 
@@ -217,6 +270,9 @@ For developers: function `perfqr_get_rules( $product )`; filters `perfqr_rules` 
 | `src/Messages` | F4, F5, F6 | guest, customer |
 | `src/Api` | F10 | developer |
 | `src/Lifecycle` | F8, §14 | administrator |
+| `src/Rules/RoleRules`, `src/Admin/RoleFields` (**v0.2**) | F13 | administrator, shop_manager; shopper by role |
+| `src/Rules/TotalLimits` (**v0.2**) | F11, F12 | guest, customer |
+| `src/Admin/TotalFields` (**v0.2**) | F11, F12 | administrator, shop_manager |
 
 ## 10. Performance budget
 
@@ -228,6 +284,9 @@ For developers: function `perfqr_get_rules( $product )`; filters `perfqr_rules` 
 | Product, variation or category save | ≤ +2 queries | a test on the save |
 | Our admin screens | no screen of our own; the product fields add ≤ +1 query to the product editor | a test |
 | Background work | none | |
+| **v0.2:** Cart and checkout with totals or role rows | no extra query beyond the v0.1 budget: the totals are added up from lines already loaded, the cart options are read once and only on cart, checkout and add to cart, and role rows come with the product and category meta already read; ≤ +1 ms for a cart of 20 lines | a test counting queries; time judged nightly |
+| **v0.2:** Product page | ≤ +0 queries over v0.1 (role rows are in the meta already read); the script stays under 2 KB | a test counting queries |
+| **v0.2:** A page with no rule product, cart or checkout | still +0 queries and 0 bytes: the cart options are not autoloaded | `FrontendBudgetTest` |
 
 ## 11. Compatibility
 
@@ -257,14 +316,22 @@ For developers: function `perfqr_get_rules( $product )`; filters `perfqr_rules` 
 | Must never 2 | PHPUnit `NoSilentChangeTest` | Across every path, a cart quantity before and after a refused action is equal |
 | Must never 6 | PHPUnit `FrontendBudgetTest` | A page with no rule product loads no asset and makes no extra query |
 | §14 | PHPUnit `LifecycleTest` | Deactivate keeps data; uninstall removes it, or keeps it with the box ticked |
+| F11 (**v0.2**) | PHPUnit `CartLimitTest`; Playwright `cart-limit.spec` (classic and block) | Maximum refuses an add by page, AJAX and Store API; minimum flags the cart and blocks checkout, never refuses an add and never changes a quantity; bad values are rejected; no save without nonce and `manage_woocommerce` |
+| F12 (**v0.2**) | PHPUnit `CategoryTotalTest` | Totals add up across products and child categories; a product in two categories counts toward both; minimum and maximum behave as F11; permission and bad values |
+| F13 (**v0.2**) | PHPUnit `RoleRulesTest`; Playwright `role-rules.spec` | Role rows replace the field for that role only; several roles combine as F3; unknown or duplicate roles rejected; a guest gets the "guest" row; a cached page does not change what the server enforces |
+| Must never 2 (**v0.2**) | PHPUnit `NoSilentChangeTest` (extended) | The new totals and role paths leave cart quantities equal before and after a refusal |
+| Must never 3 and 4 (**v0.2**) | PHPUnit `StockLimitTest` (extended) | A role's rule still gives way to stock for the last units |
 
 Edge cases to test: a variable product with the rule only on one variation; a product with no stock management; a product sold individually; a variation with a blank rule under a product rule; a category rule changed after the product is in a cart; two categories with steps 4 and 6; a minimum of 1 and a step of 1 (no effect); a rule with a maximum lower than the stock; a guest and a logged-in customer; a multisite subsite; a product with a rule from another plugin too; WooCommerce deactivated (a notice on the Plugins screen, no fatal error); a very large maximum.
+
+**v0.2 edge cases:** a cart total maximum lower than one product's own minimum; a product in a category and its child with both totals; a user with no role; a user whose role is removed after the rule was saved; a cart minimum with only products sold individually; a role rule on a variation's product with a blank variation.
 
 ## 13. Privacy, security and outside connections
 
 - **External requests:** none. No telemetry.
 - **Personal data:** none stored. Cart quantities stay in WooCommerce's own session. No exporter or eraser is needed.
 - **Security:** fields saved only with a nonce and `edit_products` (or `manage_product_terms` for categories); values cast to whole numbers; messages escaped on output; the cart check runs before WooCommerce touches the cart.
+- **v0.2:** the user's roles are read when a rule is worked out and are not stored, logged or sent. The role rows hold role names only. Cart limits and totals are computed from the cart in the request; nothing new is kept for a shopper. Settings save only with a nonce and the capability named in F11 to F13; role names are checked against the site's registered roles.
 
 ## 14. Install, upgrade, deactivate, uninstall
 
@@ -272,6 +339,7 @@ Edge cases to test: a variable product with the rule only on one variation; a pr
 - **Upgrade:** meta keys never change name; a later version adds, never renames. No upgrade is needed from 0.1.
 - **Deactivate:** keeps all data; the rules stop being enforced.
 - **Uninstall:** removes all rule meta and options on every site, unless that site ticked "Keep data on uninstall"; products and orders are never touched. The tick box ("Keep quantity rules when the plugin is deleted", unticked by default) is in WooCommerce → Settings → Products → General, under "Quantity rules", added by `Lifecycle` (§15 item 3, provisional until the release gate).
+- **v0.2:** the new keys of §9 follow the same rules (kept or removed together with the v0.1 keys); no new uninstall step is added.
 
 ## 15. Open questions
 
@@ -280,6 +348,8 @@ Edge cases to test: a variable product with the rule only on one variation; a pr
 3. Where the "Keep data on uninstall" box lives with no settings page. Provisionally resolved (#39): WooCommerce → Settings → Products → General, a "Quantity rules" block with one checkbox; Mike reviews it at the release gate.
 4. Whether the Cart block's quantity selector shows the message from the Store API error or a generic one. The developer checks on the current release and records the result in the readme.
 5. Exact behaviour with a theme that replaces the add-to-cart form entirely (a builder's own widget). The developer lists the builders tested in the compatibility section of the readme.
+6. **v0.2:** whether a cart minimum should give way when the whole catalogue cannot reach it (for example a cart minimum of 12 and fewer than 12 items in stock in the shop). v0.2 does not handle it; the minimum applies and the owner is trusted to set a reachable number. Recommendation: leave it so, and add a Site Health line later if owners report it.
+7. **v0.2:** whether role rules should be offered on variations too. v0.2 stores them on products and categories; a variation takes its product's role row. Recommendation: wait for the first users' feedback.
 
 ## 16. Sources
 
