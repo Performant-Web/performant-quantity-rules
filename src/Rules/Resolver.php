@@ -34,6 +34,8 @@ final class Resolver {
 		add_action( 'edited_product_cat', array( self::class, 'flush' ) );
 		add_action( 'delete_product_cat', array( self::class, 'flush' ) );
 		add_action( 'set_object_terms', array( self::class, 'on_set_object_terms' ), 10, 4 );
+		// Post ids are per site: a memo kept across switch_to_blog() would give another site's rule to this site's product.
+		add_action( 'switch_blog', array( self::class, 'flush' ) );
 	}
 
 	/**
