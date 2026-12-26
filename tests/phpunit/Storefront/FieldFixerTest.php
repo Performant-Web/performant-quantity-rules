@@ -126,7 +126,12 @@ class FieldFixerTest extends WP_UnitTestCase {
 		$this->assertLessThanOrEqual( 2, $count, wp_json_encode( $sql ) );
 	}
 
-	public function test_a_variable_product_with_20_variations_adds_at_most_2_queries_cold() {
+	/**
+	 * A variable product with 20 variations, none with a rule yet.
+	 *
+	 * @return int[] The product id and the first variation's id.
+	 */
+	private function twenty_variations(): array {
 		$product = new \WC_Product_Variable();
 		$product->set_name( 'Twenty variations' );
 		$product->save();
@@ -138,15 +143,42 @@ class FieldFixerTest extends WP_UnitTestCase {
 			$variation->save();
 			$first = $first ? $first : $variation->get_id();
 		}
-		update_post_meta( $first, '_perfqr_min', 12 );
 		Resolver::flush();
 		\WC_Product_Variable::sync( $product->get_id() );
 		wc_delete_product_transients( $product->get_id() );
+		return array( $product->get_id(), $first );
+	}
 
-		list( $count, $sql ) = $this->cold_enqueue_queries( $product->get_id() );
+	public function test_a_variable_product_with_20_variations_adds_at_most_2_queries_cold() {
+		list( $id, $first ) = $this->twenty_variations();
+		update_post_meta( $first, '_perfqr_min', 12 );
+		Resolver::flush();
+		\WC_Product_Variable::sync( $id );
+		wc_delete_product_transients( $id );
+
+		list( $count, $sql ) = $this->cold_enqueue_queries( $id );
 
 		$this->assertTrue( wp_script_is( 'perfqr-field-fixer', 'enqueued' ) );
 		$this->assertLessThanOrEqual( 2, $count, wp_json_encode( $sql ) );
+	}
+
+	/**
+	 * Self-check: the cold count must see per-variation work. With no rule anywhere, has_rule() reads every
+	 * variation, so a query per rule lookup must show up as one per product (21 here), not be hidden by the warm step.
+	 */
+	public function test_the_cold_count_sees_one_query_per_variation_lookup() {
+		global $wpdb;
+		list( $id ) = $this->twenty_variations();
+		$probe      = static function () use ( $wpdb ) {
+			$wpdb->get_var( 'SELECT 1' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A probe the counter must see; not shipped code.
+			return null;
+		};
+		add_filter( 'perfqr_rules', $probe, 99 );
+
+		list( $count ) = $this->cold_enqueue_queries( $id );
+
+		remove_filter( 'perfqr_rules', $probe, 99 );
+		$this->assertGreaterThanOrEqual( 21, $count, 'The counter missed the per-variation rule lookups.' );
 	}
 
 	public function test_script_is_under_2_kb() {
