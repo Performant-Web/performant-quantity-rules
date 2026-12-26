@@ -144,7 +144,7 @@ What v0.1 does, all of it free.
    - [x] Given a variation field is blank, when the shopper picks it, then it inherits the product's value for that field, field by field.
    - [x] Given a variable product, when two variations of it are in the cart, then each line is checked on its own, and the product's total across variations is not limited (§7).
 3. **F3 Set a rule on a category.** The category screen has the same three fields. Precedence for each field: the variation, then the product, then its categories. With several categories, the highest minimum, the lowest maximum, and the least common multiple of the steps apply.
-   - [ ] Given a category minimum of 4 and a product in it with no minimum, when added to the cart with 3, then it is refused; with 4 it is accepted.
+   - [x] Given a category minimum of 4 and a product in it with no minimum, when added to the cart with 3, then it is refused; with 4 it is accepted.
    - [x] Given a product minimum of 2 in that category, when added with 2, then it is accepted: the product's own value wins over the category's.
    - [x] Given a product in two categories with steps 4 and 6, then the step is 12.
    - [x] Given a child category with no rule, then it inherits its parent's rule (nearest ancestor with a value).
