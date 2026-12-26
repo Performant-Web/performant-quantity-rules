@@ -62,6 +62,49 @@ class AddToCartTest extends WP_UnitTestCase {
 		return $passed ? WC()->cart->add_to_cart( $product_id, $quantity, $variation_id, $variation ) : false;
 	}
 
+	/**
+	 * A product category with a minimum set on the term, as the category screen saves it.
+	 *
+	 * @param int $minimum The category's minimum.
+	 * @return int The term id.
+	 */
+	private function category( int $minimum ): int {
+		$term = wp_insert_term( 'Bulk ' . wp_rand(), 'product_cat' );
+		update_term_meta( $term['term_id'], 'perfqr_min', $minimum );
+		return $term['term_id'];
+	}
+
+	private function place( int $product_id, int $term_id ): void {
+		wp_set_object_terms( $product_id, $term_id, 'product_cat' );
+		Resolver::flush();
+	}
+
+	/**
+	 * A variable shirt with sizes small and large; the parent carries $parent_meta.
+	 *
+	 * @param array<string,mixed> $parent_meta The parent product's rule.
+	 * @return array{0: int, 1: int[]} The parent id and the two variation ids.
+	 */
+	private function variable_shirt( array $parent_meta ): array {
+		$variable = new \WC_Product_Variable();
+		$variable->set_name( 'Shirt' );
+		$variable->set_attributes( array( $this->attribute() ) );
+		$variable->save();
+		foreach ( $parent_meta as $key => $value ) {
+			update_post_meta( $variable->get_id(), $key, $value );
+		}
+		$children = array();
+		foreach ( array( 'small', 'large' ) as $size ) {
+			$variation = new \WC_Product_Variation();
+			$variation->set_parent_id( $variable->get_id() );
+			$variation->set_attributes( array( 'size' => $size ) );
+			$variation->set_regular_price( '5' );
+			$children[] = $variation->save();
+		}
+		Resolver::flush();
+		return array( $variable->get_id(), $children );
+	}
+
 	private function attribute(): \WC_Product_Attribute {
 		$attribute = new \WC_Product_Attribute();
 		$attribute->set_name( 'size' );
@@ -127,6 +170,33 @@ class AddToCartTest extends WP_UnitTestCase {
 
 		$this->assertFalse( $this->add( $variable->get_id(), 2, $children[0], $attrs( $children[0] ) ) );
 		$this->assertNotFalse( $this->add( $variable->get_id(), 2, $children[1], $attrs( $children[1] ) ) );
+	}
+
+	public function test_variation_lines_are_not_summed_against_product_maximum() {
+		list( $parent, $children ) = $this->variable_shirt( array( '_perfqr_max' => 5 ) );
+		$attrs                     = static fn( int $id ): array => wc_get_product( $id )->get_variation_attributes();
+
+		$this->assertNotFalse( $this->add( $parent, 4, $children[0], $attrs( $children[0] ) ) );
+		$this->assertNotFalse( $this->add( $parent, 4, $children[1], $attrs( $children[1] ) ) );
+		$this->assertSame( 8, WC()->cart->get_cart_contents_count() );
+	}
+
+	public function test_category_minimum_refuses_then_accepts_product_without_own_minimum() {
+		$product = $this->product( array() );
+		$this->place( $product->get_id(), $this->category( 4 ) );
+		$before = WC()->cart->get_cart_contents_count();
+
+		$this->assertFalse( $this->add( $product->get_id(), 3 ) );
+		$this->assertSame( $before, WC()->cart->get_cart_contents_count() );
+		$this->assertStringContainsString( 'minimum of 4', $this->notices() );
+		$this->assertNotFalse( $this->add( $product->get_id(), 4 ) );
+	}
+
+	public function test_product_minimum_beats_category_minimum() {
+		$product = $this->product( array( '_perfqr_min' => 2 ) );
+		$this->place( $product->get_id(), $this->category( 4 ) );
+
+		$this->assertNotFalse( $this->add( $product->get_id(), 2 ) );
 	}
 
 	public function test_no_rule_adds_without_notice() {
