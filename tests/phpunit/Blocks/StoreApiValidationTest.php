@@ -108,6 +108,49 @@ class StoreApiValidationTest extends WP_UnitTestCase {
 		$this->assertSame( 12, $this->cart()['items'][0]['quantity'] );
 	}
 
+	/**
+	 * Empty the cart, add six, then ask for quantity 0 on the line. Returns what the shopper's cart shows afterwards.
+	 */
+	private function zero_update_outcome(): array {
+		WC()->cart->empty_cart();
+		$product = $this->product( array( '_perfqr_min' => 6 ) );
+		$this->post(
+			'/wc/store/v1/cart/add-item',
+			array(
+				'id'       => $product->get_id(),
+				'quantity' => 6,
+			)
+		);
+		$key      = $this->cart()['items'][0]['key'];
+		$response = $this->post(
+			'/wc/store/v1/cart/update-item',
+			array(
+				'key'      => $key,
+				'quantity' => 0,
+			)
+		);
+		return array(
+			'status' => $response->get_status(),
+			'code'   => $response->get_data()['code'] ?? null,
+			'items'  => count( $this->cart()['items'] ),
+		);
+	}
+
+	public function test_update_item_to_zero_is_answered_as_without_the_plugin() {
+		$with_plugin = $this->zero_update_outcome();
+
+		remove_filter( 'woocommerce_store_api_product_quantity_minimum', array( StoreApiLimits::class, 'minimum' ), 20 );
+		remove_filter( 'woocommerce_store_api_product_quantity_maximum', array( StoreApiLimits::class, 'maximum' ), 20 );
+		remove_filter( 'woocommerce_store_api_product_quantity_multiple_of', array( StoreApiLimits::class, 'multiple_of' ), 20 );
+		remove_filter( 'woocommerce_store_api_cart_item_quantity_validation', array( StoreApiLimits::class, 'validate_quantity' ), 20 );
+		remove_filter( 'rest_request_before_callbacks', array( StoreApiLimits::class, 'preflight' ), 10 );
+		$without_plugin = $this->zero_update_outcome();
+		StoreApiLimits::register();
+
+		$this->assertNotSame( 'perfqr_minimum', $with_plugin['code'] );
+		$this->assertSame( $without_plugin, $with_plugin );
+	}
+
 	public function test_a_changed_rule_flags_the_line_and_checkout_refuses() {
 		$product = $this->product( array() );
 		$this->post(

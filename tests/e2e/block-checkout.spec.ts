@@ -23,11 +23,11 @@ test.describe( 'Checkout block', () => {
 
 		await page.goto( '/checkout/' );
 		await expect( page.locator( '.wc-block-components-notice-banner.is-error' ).first() ).toContainText( 'Lab box of 6 has a minimum of' );
+		// WooCommerce 11.4.1 (the pinned version) leaves Place Order enabled; the click is refused by the cart error.
 		const place = page.getByRole( 'button', { name: 'Place Order' } );
-		if ( await place.isEnabled() ) {
-			await place.click();
-			await expect( page.locator( '.wc-block-components-notice-banner.is-error' ).first() ).toContainText( 'Lab box of 6 has a minimum of' );
-		}
+		await expect( place ).toBeEnabled();
+		await place.click();
+		await expect( page.locator( '.wc-block-components-notice-banner.is-error' ).first() ).toContainText( 'Lab box of 6 has a minimum of' );
 		expect( orders() ).toBe( before );
 	} );
 } );
