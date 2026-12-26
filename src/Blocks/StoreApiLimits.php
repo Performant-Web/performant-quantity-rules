@@ -43,7 +43,8 @@ final class StoreApiLimits {
 	 * @return mixed
 	 */
 	public static function validate_quantity( $valid, $quantity = 0, $product = null, $cart_item = array() ) {
-		if ( is_wp_error( $valid ) || ! $product instanceof \WC_Product || ! is_array( $cart_item ) ) {
+		// A quantity of 0 or less removes the line, which buys nothing, so WooCommerce answers it as it would without us.
+		if ( is_wp_error( $valid ) || (int) $quantity <= 0 || ! $product instanceof \WC_Product || ! is_array( $cart_item ) ) {
 			return $valid;
 		}
 		$others = AddToCart::in_cart( (int) ( $cart_item['product_id'] ?? 0 ), (int) ( $cart_item['variation_id'] ?? 0 ), (string) ( $cart_item['key'] ?? '' ) );
@@ -67,10 +68,14 @@ final class StoreApiLimits {
 		if ( 1 !== preg_match( '#^/wc/store/(?:v\d+/)?cart/(add-item|update-item)$#', $route, $match ) ) {
 			return $response;
 		}
+		// A quantity of 0 or less removes the line, which buys nothing, so WooCommerce answers it as it would without us.
+		if ( null === $request->get_param( 'quantity' ) || (int) $request->get_param( 'quantity' ) <= 0 ) {
+			return $response;
+		}
 		if ( 'update-item' === $match[1] ) {
 			$key  = (string) $request->get_param( 'key' );
 			$line = WC()->cart->get_cart()[ $key ] ?? array();
-			if ( empty( $line['data'] ) || null === $request->get_param( 'quantity' ) ) {
+			if ( empty( $line['data'] ) ) {
 				return $response;
 			}
 			$product = $line['data'];
@@ -78,7 +83,7 @@ final class StoreApiLimits {
 			$total   = (int) $request->get_param( 'quantity' ) + $others;
 		} else {
 			$product = wc_get_product( (int) $request->get_param( 'id' ) );
-			if ( ! $product instanceof \WC_Product || $product->is_type( 'variable' ) || null === $request->get_param( 'quantity' ) ) {
+			if ( ! $product instanceof \WC_Product || $product->is_type( 'variable' ) ) {
 				return $response;
 			}
 			$parent = $product->get_parent_id();
