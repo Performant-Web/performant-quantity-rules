@@ -63,6 +63,7 @@ export function labDown(): void {
 	testsCli(
 		`previous="$(wp option get qrlab_previous_theme 2>/dev/null)"; ` +
 			`wp theme activate "\${previous:-${ BLOCK_THEME }}"; ` +
-			`rm -rf wp-content/themes/${ THEME }; wp option delete qrlab_replace_input qrlab_previous_theme || true`
+			`rm -rf wp-content/themes/${ THEME }; ` +
+			`for option in qrlab_replace_input qrlab_previous_theme theme_mods_perfqr-lab-classic; do wp option delete "$option" >/dev/null 2>&1 || true; done`
 	);
 }

@@ -5,13 +5,19 @@ import { testsCli } from './utils/debug-log';
 // Classic checkout main flow (F6): a cart that breaks a rule creates no order and names the line.
 test.describe( 'Classic checkout', () => {
 	let lab: LabUrls;
+	const placed: number[] = [];
 	test.beforeAll( () => {
 		lab = labUp( { cart: 'classic' } );
 	} );
-	test.afterAll( () => labDown() );
+	test.afterAll( () => {
+		for ( const id of placed ) {
+			testsCli( `wp eval "wc_get_order( ${ id } )->delete( true );"` );
+		}
+		labDown();
+	} );
 
 	const find = ( slug: string ) => Object.values( lab ).find( ( p ) => p.url.includes( slug ) )!;
-	const orderCount = () => Number( testsCli( 'wp post list --post_type=shop_order --post_status=any --format=count; wp db query "SELECT COUNT(*) FROM $(wp db prefix)wc_orders" --skip-column-names 2>/dev/null || true' ).trim().split( '\n' ).map( Number ).reduce( ( a, b ) => a + b, 0 ) );
+	const orderCount = () => Number( testsCli( 'wp post list --post_type=shop_order --post_status=any --format=count; wp db query "SELECT COUNT(*) FROM $(wp db prefix)wc_orders" --skip-column-names' ).trim().split( '\n' ).map( Number ).reduce( ( a, b ) => a + b, 0 ) );
 
 	test( 'refuses a rule-breaking cart, then places the order once fixed', async ( { page } ) => {
 		const product = find( 'lab-box-of-6' );
@@ -45,6 +51,7 @@ test.describe( 'Classic checkout', () => {
 		await page.locator( '#payment_method_cheque' ).check();
 		await page.locator( '#place_order' ).click();
 		await expect( page ).toHaveURL( /order-received/ );
+		placed.push( Number( /order-received\/(\d+)/.exec( page.url() )![ 1 ] ) );
 		expect( orderCount() ).toBe( before + 1 );
 	} );
 } );
