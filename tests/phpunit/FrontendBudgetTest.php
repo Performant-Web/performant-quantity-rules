@@ -38,13 +38,29 @@ class FrontendBudgetTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Queries run while enqueuing on a page, with or without our hook.
+	 * Warm what the page's own render loads anyway: the queried product and, for a variable product, its children.
+	 *
+	 * @param string $url The page.
+	 */
+	private function render( string $url ): void {
+		$this->go_to( $url );
+		$product = wc_get_product( get_queried_object_id() );
+		if ( $product instanceof \WC_Product && $product->is_type( 'variable' ) ) {
+			foreach ( $product->get_children() as $child_id ) {
+				wc_get_product( $child_id );
+			}
+		}
+	}
+
+	/**
+	 * Queries run while enqueuing on a page, with or without our hook, and their SQL.
 	 *
 	 * @param string $url       The page.
 	 * @param bool   $with_hook Whether our enqueue hook is on.
+	 * @return array{0:int,1:string[]} The count and the SQL.
 	 */
-	private function queries_on( string $url, bool $with_hook ): int {
-		$this->go_to( $url );
+	private function queries_on( string $url, bool $with_hook ): array {
+		$this->render( $url );
 		global $wpdb;
 		$seen = array();
 		$grab = static function ( $sql ) use ( &$seen ) {
@@ -57,8 +73,7 @@ class FrontendBudgetTest extends WP_UnitTestCase {
 			FieldFixer::enqueue();
 		}
 		remove_filter( 'query', $grab );
-		$GLOBALS['perfqr_dbg'] = $seen;
-		return $wpdb->num_queries - $before;
+		return array( $wpdb->num_queries - $before, $seen );
 	}
 
 	public function test_pages_without_a_rule_load_nothing_and_add_no_query() {
@@ -67,23 +82,19 @@ class FrontendBudgetTest extends WP_UnitTestCase {
 		$product->set_name( 'No rule' );
 		$product->set_regular_price( '10' );
 		$product->save();
-		$product_url = get_permalink( $product->get_id() );
-		$urls        = array(
+		$urls = array(
 			home_url( '/' ),
 			get_permalink( $post ),
 			home_url( '/?post_type=product' ),
-			$product_url,
+			get_permalink( $product->get_id() ),
 		);
 		foreach ( $urls as $url ) {
 			// Warm the caches and the rule lookup the page's own render needs anyway, so the comparison is fair.
 			$this->queries_on( $url, true );
-			$without = $this->queries_on( $url, false );
-			$with    = $this->queries_on( $url, true );
+			list( $without )    = $this->queries_on( $url, false );
+			list( $with, $sql ) = $this->queries_on( $url, true );
 			$this->assertSame( array(), $this->ours(), $url );
-			if ( $url !== $product_url ) {
-				// A product page's own render makes the product lookups our check shares (WooCommerce's lazy loads).
-				$this->assertSame( $without, $with, "Queries added on $url: " . wp_json_encode( $GLOBALS['perfqr_dbg'] ) );
-			}
+			$this->assertSame( $without, $with, "Queries added on $url: " . wp_json_encode( $sql ) );
 		}
 	}
 }

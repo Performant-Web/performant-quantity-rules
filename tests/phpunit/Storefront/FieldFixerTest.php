@@ -84,6 +84,71 @@ class FieldFixerTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_script_is( 'perfqr-field-fixer', 'registered' ) );
 	}
 
+	/**
+	 * Queries FieldFixer::enqueue() adds over the page's own warmed render, on a cold rule cache.
+	 *
+	 * @param int $id The product.
+	 * @return array{0:int,1:string[]} The count and the SQL.
+	 */
+	private function cold_enqueue_queries( int $id ): array {
+		global $wpdb;
+		wp_cache_flush();
+		$this->go_to( get_permalink( $id ) );
+		$product = wc_get_product( $id );
+		if ( $product->is_type( 'variable' ) ) {
+			foreach ( $product->get_children() as $child_id ) {
+				wc_get_product( $child_id );
+			}
+		}
+		Resolver::flush();
+		$seen = array();
+		$grab = static function ( $sql ) use ( &$seen ) {
+			$seen[] = $sql;
+			return $sql;
+		};
+		add_filter( 'query', $grab );
+		$before = $wpdb->num_queries;
+		FieldFixer::enqueue();
+		remove_filter( 'query', $grab );
+		return array( $wpdb->num_queries - $before, $seen );
+	}
+
+	public function test_a_category_rule_adds_at_most_2_queries_cold() {
+		$term = self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		update_term_meta( $term, 'perfqr_min', 3 );
+		$id = $this->simple( array() );
+		wp_set_object_terms( $id, array( $term ), 'product_cat' );
+		Resolver::flush();
+
+		list( $count, $sql ) = $this->cold_enqueue_queries( $id );
+
+		$this->assertTrue( wp_script_is( 'perfqr-field-fixer', 'enqueued' ) );
+		$this->assertLessThanOrEqual( 2, $count, wp_json_encode( $sql ) );
+	}
+
+	public function test_a_variable_product_with_20_variations_adds_at_most_2_queries_cold() {
+		$product = new \WC_Product_Variable();
+		$product->set_name( 'Twenty variations' );
+		$product->save();
+		$first = 0;
+		for ( $i = 0; $i < 20; $i++ ) {
+			$variation = new \WC_Product_Variation();
+			$variation->set_parent_id( $product->get_id() );
+			$variation->set_regular_price( '10' );
+			$variation->save();
+			$first = $first ? $first : $variation->get_id();
+		}
+		update_post_meta( $first, '_perfqr_min', 12 );
+		Resolver::flush();
+		\WC_Product_Variable::sync( $product->get_id() );
+		wc_delete_product_transients( $product->get_id() );
+
+		list( $count, $sql ) = $this->cold_enqueue_queries( $product->get_id() );
+
+		$this->assertTrue( wp_script_is( 'perfqr-field-fixer', 'enqueued' ) );
+		$this->assertLessThanOrEqual( 2, $count, wp_json_encode( $sql ) );
+	}
+
 	public function test_script_is_under_2_kb() {
 		$this->assertLessThan( 2048, filesize( dirname( __DIR__, 3 ) . '/assets/js/field-fixer.js' ) );
 	}
