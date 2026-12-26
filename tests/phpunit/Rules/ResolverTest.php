@@ -124,6 +124,56 @@ class ResolverTest extends WP_UnitTestCase {
 		$this->assertSame( $this->rule( 7 ), Resolver::rules( $product ) );
 	}
 
+	public function test_variation_of_a_deleted_parent_uses_only_its_own_values() {
+		$cat    = $this->category( $this->rule( 4, null, 6 ) );
+		$parent = $this->product( array(), array( $cat ) );
+
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $parent->get_id() );
+		$variation->set_regular_price( '10' );
+		Store::set_product( $variation, $this->rule( 12 ) );
+		$variation->save();
+
+		wp_delete_post( $parent->get_id(), true );
+		Resolver::flush();
+
+		$this->assertSame( $this->rule( 12 ), Resolver::rules( $variation ) );
+	}
+
+	public function test_a_category_deleted_after_assignment_is_skipped() {
+		$kept    = $this->category( $this->rule( 4 ) );
+		$gone    = $this->category( $this->rule( 9, 30, 5 ) );
+		$product = $this->product( array(), array( $kept, $gone ) );
+
+		wp_delete_term( $gone, 'product_cat' );
+		Resolver::flush();
+
+		$this->assertSame( $this->rule( 4 ), Resolver::rules( wc_get_product( $product->get_id() ) ) );
+	}
+
+	public function test_categories_whose_steps_overflow_resolve_to_no_step() {
+		$a       = $this->category( $this->rule( null, null, 99991 ) );
+		$b       = $this->category( $this->rule( null, null, 99989 ) );
+		$product = $this->product( array(), array( $a, $b ) );
+
+		// The filter receives the resolver's own answer, before normalise() can hide it.
+		$seen    = null;
+		$capture = function ( $rules ) use ( &$seen ) {
+			$seen = $rules;
+			return $rules;
+		};
+		add_filter( 'perfqr_rules', $capture );
+		$rule = Resolver::rules( $product );
+		remove_filter( 'perfqr_rules', $capture );
+
+		$this->assertSame( $this->rule(), $seen );
+		$this->assertSame( $this->rule(), $rule );
+	}
+
+	public function test_a_minimum_and_step_of_one_resolve_to_one() {
+		$this->assertSame( $this->rule( 1, null, 1 ), Resolver::rules( $this->product( $this->rule( 1, null, 1 ) ) ) );
+	}
+
 	public function test_cold_cache_costs_at_most_two_queries() {
 		$p1      = $this->category( $this->rule( 2 ) );
 		$p2      = $this->category( $this->rule( 3 ) );
