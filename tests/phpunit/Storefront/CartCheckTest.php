@@ -138,4 +138,39 @@ class CartCheckTest extends WP_UnitTestCase {
 		$this->run_check();
 		$this->assertLessThanOrEqual( 60, $wpdb->num_queries - $start - $base );
 	}
+
+	/**
+	 * SPEC §10: ten lines a changed rule now breaks cost at most 60 more queries and get one notice each.
+	 */
+	public function test_ten_broken_lines_cost_at_most_sixty_queries_and_ten_notices() {
+		global $wpdb;
+		$ids = array();
+		for ( $i = 0; $i < 20; $i++ ) {
+			$product = $this->product( array( '_perfqr_min' => 1 ) );
+			$product->set_name( 'Box ' . $i ); // Distinct names: the check shows one notice per distinct text.
+			$product->save();
+			WC()->cart->add_to_cart( $product->get_id(), 1 );
+			if ( $i < 10 ) {
+				$ids[] = $product->get_id();
+			}
+		}
+		foreach ( $ids as $id ) {
+			update_post_meta( $id, '_perfqr_min', 5 );
+		}
+		remove_action( 'woocommerce_check_cart_items', array( CartCheck::class, 'check_cart' ) );
+		wp_cache_flush();
+		Resolver::flush();
+		$start = $wpdb->num_queries;
+		$this->run_check();
+		$base = $wpdb->num_queries - $start;
+		$this->assertCount( 0, wc_get_notices( 'error' ) );
+
+		add_action( 'woocommerce_check_cart_items', array( CartCheck::class, 'check_cart' ) );
+		wp_cache_flush();
+		Resolver::flush();
+		$start = $wpdb->num_queries;
+		$this->run_check();
+		$this->assertLessThanOrEqual( 60, $wpdb->num_queries - $start - $base );
+		$this->assertCount( 10, wc_get_notices( 'error' ) );
+	}
 }

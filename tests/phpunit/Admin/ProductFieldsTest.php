@@ -216,4 +216,71 @@ class ProductFieldsTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/id="perfqr_max"[^>]*value="60"/', $html );
 		unset( $GLOBALS['product_object'] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals
 	}
+
+	/**
+	 * Queries spent running one render callback, after a first run has warmed the caches.
+	 *
+	 * @param callable $render The render call.
+	 * @return int
+	 */
+	private function queries_of( callable $render ): int {
+		global $wpdb;
+		ob_start();
+		$render();
+		ob_end_clean();
+		$start = $wpdb->num_queries;
+		ob_start();
+		$render();
+		ob_end_clean();
+		return $wpdb->num_queries - $start;
+	}
+
+	/**
+	 * SPEC §10: the product fields add at most one query to the product editor.
+	 */
+	public function test_product_group_adds_at_most_one_query(): void {
+		$product = $this->product();
+		$product->update_meta_data( '_perfqr_min', '6' );
+		$product->save();
+		$GLOBALS['product_object'] = wc_get_product( $product->get_id() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce's global.
+
+		$render = static function () {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+			do_action( 'woocommerce_product_options_general_product_data' );
+		};
+		$with   = $this->queries_of( $render );
+
+		remove_action( 'woocommerce_product_options_general_product_data', array( ProductFields::class, 'render_product_group' ) );
+		$without = $this->queries_of( $render );
+
+		add_action( 'woocommerce_product_options_general_product_data', array( ProductFields::class, 'render_product_group' ) );
+
+		$this->assertLessThanOrEqual( 1, $with - $without );
+	}
+
+	/**
+	 * SPEC §10: one variation's fields add at most one query.
+	 */
+	public function test_variation_fields_add_at_most_one_query(): void {
+		$parent = new \WC_Product_Variable();
+		$parent->save();
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $parent->get_id() );
+		$variation->update_meta_data( '_perfqr_min', '3' );
+		$variation->save();
+		$post = get_post( $variation->get_id() );
+
+		$render = static function () use ( $post ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+			do_action( 'woocommerce_product_after_variable_attributes', 0, array(), $post );
+		};
+		$with   = $this->queries_of( $render );
+
+		remove_action( 'woocommerce_product_after_variable_attributes', array( ProductFields::class, 'render_variation_group' ), 10 );
+		$without = $this->queries_of( $render );
+
+		add_action( 'woocommerce_product_after_variable_attributes', array( ProductFields::class, 'render_variation_group' ), 10, 3 );
+
+		$this->assertLessThanOrEqual( 1, $with - $without );
+	}
 }
