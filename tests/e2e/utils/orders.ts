@@ -6,7 +6,7 @@ import { testsCli } from './debug-log';
  */
 export function orderCount(): number {
 	return testsCli(
-		'wp post list --post_type=shop_order --post_status=any --format=count; wp db query "SELECT COUNT(*) FROM $(wp db prefix)wc_orders" --skip-column-names'
+		'set -e; wp post list --post_type=shop_order --post_status=any --format=count; wp db query "SELECT COUNT(*) FROM $(wp db prefix)wc_orders" --skip-column-names'
 	)
 		.trim()
 		.split( '\n' )
