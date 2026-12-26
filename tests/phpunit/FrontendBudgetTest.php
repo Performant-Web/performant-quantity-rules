@@ -97,4 +97,29 @@ class FrontendBudgetTest extends WP_UnitTestCase {
 			$this->assertSame( $without, $with, "Queries added on $url: " . wp_json_encode( $sql ) );
 		}
 	}
+
+	/**
+	 * Self-check: the comparison above must catch one extra query on a product page. A probe query added to the
+	 * rule lookup inside the counted window has to show up as exactly one more query.
+	 */
+	public function test_the_count_sees_one_extra_query_on_a_product_page() {
+		global $wpdb;
+		$product = new \WC_Product_Simple();
+		$product->set_name( 'Probe' );
+		$product->set_regular_price( '10' );
+		$product->save();
+		$url   = get_permalink( $product->get_id() );
+		$probe = static function ( $rules ) use ( $wpdb ) {
+			$wpdb->get_var( 'SELECT 1' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A probe the counter must see; not shipped code.
+			return $rules;
+		};
+		$this->queries_on( $url, true );
+		Resolver::flush();
+		list( $plain ) = $this->queries_on( $url, true );
+		Resolver::flush();
+		add_filter( 'perfqr_rules', $probe, 99 );
+		list( $with ) = $this->queries_on( $url, true );
+		remove_filter( 'perfqr_rules', $probe, 99 );
+		$this->assertSame( $plain + 1, $with, 'The count missed the extra query on a product page.' );
+	}
 }
