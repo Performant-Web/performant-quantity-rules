@@ -10,6 +10,7 @@ test.describe( 'Classic cart', () => {
 	} );
 	test.afterAll( () => labDown() );
 
+	const orderCount = () => Number( testsCli( 'wp post list --post_type=shop_order --post_status=any --format=count; wp db query "SELECT COUNT(*) FROM $(wp db prefix)wc_orders" --skip-column-names 2>/dev/null || true' ).trim().split( '\n' ).map( Number ).reduce( ( a, b ) => a + b, 0 ) );
 	const find = ( slug: string ) => Object.values( lab ).find( ( p ) => p.url.includes( slug ) )!;
 
 	test( 'refuses an update off the rule, then flags a line a changed rule breaks', async ( { page } ) => {
@@ -35,6 +36,16 @@ test.describe( 'Classic cart', () => {
 		await page.goto( '/cart/' );
 		await expect( page.locator( '.woocommerce-error, .wc-block-components-notice-banner' ).first() ).toContainText( 'minimum of 8' );
 		await expect( page.locator( 'input.qty' ).nth( 1 ) ).toHaveValue( '4' );
-		// Not asserted: the checkout page. After this first load something in the dev stack raises the line to the new minimum, so the checkout no longer sees a broken line (see the PR).
+
+		const before = orderCount();
+		await page.getByRole( 'link', { name: 'Proceed to checkout' } ).click();
+		await expect( page ).toHaveURL( /\/checkout\/?/ );
+		// WooCommerce's checkout page refuses with its own text and prints our notice on the next page, the cart.
+		await expect( page.getByText( 'There are some issues with the items in your cart' ) ).toBeVisible();
+		await expect( page.locator( '#place_order' ) ).toHaveCount( 0 );
+		await page.getByRole( 'link', { name: 'Return to cart' } ).click();
+		await expect( page.locator( '.woocommerce-error, .wc-block-components-notice-banner' ).first() ).toContainText( 'minimum of 8' );
+		await expect( page.locator( 'input.qty' ).nth( 1 ) ).toHaveValue( '4' );
+		expect( orderCount() ).toBe( before );
 	} );
 } );
