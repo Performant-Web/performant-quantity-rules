@@ -168,8 +168,9 @@ class AddToCartTest extends WP_UnitTestCase {
 		$calls = array();
 		Resolver::flush();
 		$this->add( $ids[0], 1 );
-		$this->add( $ids[0], 1 );
+		$this->assertSame( 1, $calls[ $ids[0] ] ?? 0, 'The first add looks the rule up once.' );
 
-		$this->assertLessThanOrEqual( 1, $calls[ $ids[0] ] ?? 0 );
+		$this->add( $ids[0], 1 );
+		$this->assertSame( 1, $calls[ $ids[0] ] ?? 0, 'The second add of the same product is served from the memo.' );
 	}
 }
