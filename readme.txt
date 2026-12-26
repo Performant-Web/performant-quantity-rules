@@ -38,6 +38,12 @@ Yes. The quantity selector in the Cart block steps by the rule and stops at the 
 
 Rules apply to the storefront: the product page, the cart, the checkout and the Cart and Checkout blocks. Orders created in the admin, orders created through the REST API outside the Store API, imports, subscription renewals and orders other plugins create in code are not checked, so the store can always make an order by hand.
 
+= Can other plugins read the rules? =
+
+Yes. Call `perfqr_get_rules( $product )` with a product or variation object, or with its id. Check first with `function_exists( 'perfqr_get_rules' )`, because the function exists only when WooCommerce is active. It returns an array with `min`, `max` and `step`, each a whole number or null (no rule). The rule is the one that applies after the variation, product and category precedence, before stock is considered.
+
+`step` is the pack size: the quantity a product is "sold in multiples of". A quantity calculator can use it as its increment. Two filters change what the function sees: `perfqr_rules` receives the rule array for a product, and `perfqr_message` receives the text of a message with its code and context.
+
 == Changelog ==
 
 = 0.1.0 =

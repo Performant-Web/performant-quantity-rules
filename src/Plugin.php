@@ -37,6 +37,8 @@ final class Plugin {
 			return;
 		}
 
+		require_once __DIR__ . '/functions.php';
+
 		Rules\Resolver::register();
 		Storefront\InputArgs::register();
 		Storefront\AddToCart::register();
