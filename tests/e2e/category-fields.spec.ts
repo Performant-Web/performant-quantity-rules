@@ -3,16 +3,18 @@ import { testsCli } from './utils/debug-log';
 
 // Admin\CategoryFields main flow (F3). The category it creates is deleted afterwards, which takes its term meta with it.
 test.describe( 'Category fields', () => {
+	const name = `Perfqr cat ${ Date.now() }`;
 	let termId: string | undefined;
 
+	// Deletes by id when the spec got that far, otherwise by the exact name, so a failure before the link is opened leaves nothing behind.
 	test.afterAll( () => {
-		if ( termId ) {
-			testsCli( `wp term delete product_cat ${ Number( termId ) }` );
+		const id = termId ? String( Number( termId ) ) : testsCli( `wp term list product_cat --name='${ name }' --field=term_id` ).trim();
+		if ( id ) {
+			testsCli( `wp term delete product_cat ${ Number( id ) }` );
 		}
 	} );
 
 	test( 'a category keeps its rule and refuses a bad one', async ( { page } ) => {
-		const name = `Perfqr cat ${ Date.now() }`;
 		await page.goto( '/wp-admin/edit-tags.php?taxonomy=product_cat&post_type=product' );
 		await page.locator( '#tag-name' ).fill( name );
 		await page.locator( '#perfqr_min' ).fill( '4' );

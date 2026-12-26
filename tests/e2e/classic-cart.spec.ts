@@ -1,6 +1,7 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { labUp, labDown, type LabUrls } from './utils/lab';
 import { testsCli } from './utils/debug-log';
+import { orderCount } from './utils/orders';
 
 // Storefront\CartCheck main flow (F5, F6): an update off the rule is refused; a changed rule flags the line and blocks checkout.
 test.describe( 'Classic cart', () => {
@@ -10,7 +11,6 @@ test.describe( 'Classic cart', () => {
 	} );
 	test.afterAll( () => labDown() );
 
-	const orderCount = () => Number( testsCli( 'wp post list --post_type=shop_order --post_status=any --format=count; wp db query "SELECT COUNT(*) FROM $(wp db prefix)wc_orders" --skip-column-names 2>/dev/null || true' ).trim().split( '\n' ).map( Number ).reduce( ( a, b ) => a + b, 0 ) );
 	const find = ( slug: string ) => Object.values( lab ).find( ( p ) => p.url.includes( slug ) )!;
 
 	test( 'refuses an update off the rule, then flags a line a changed rule breaks', async ( { page } ) => {
