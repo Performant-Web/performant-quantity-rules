@@ -8,6 +8,7 @@
 namespace Performant\QuantityRules\Storefront;
 
 use Performant\QuantityRules\Messages;
+use Performant\QuantityRules\Rules\Resolver;
 use Performant\QuantityRules\Rules\StockLimit;
 
 /**
@@ -42,7 +43,14 @@ final class AddToCart {
 			return $passed;
 		}
 
-		$limits  = StockLimit::limits( $product );
+		$rules  = Resolver::rules( $product );
+		$limits = StockLimit::limits( $product );
+		// No rule and no stock cap: nothing to check, so return before reading the cart (SPEC §10). Sold individually
+		// is a limit of its own (one per order), so it still goes on to Messages.
+		if ( null === $rules['min'] && null === $rules['max'] && null === $rules['step'] && null === $limits['only_left']
+			&& ! $product->is_sold_individually() ) {
+			return $passed;
+		}
 		$in_cart = self::in_cart( (int) $product_id, (int) $variation_id );
 		$text    = Messages::for_quantity( $product, $limits, (int) $quantity + $in_cart, $in_cart );
 		if ( '' === $text ) {
