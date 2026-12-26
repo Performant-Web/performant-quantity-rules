@@ -170,6 +170,19 @@ class RuleCheckerTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-perfqr-notice', $this->notice() );
 	}
 
+	public function test_notice_warns_when_minimum_is_above_stock_without_backorders(): void {
+		$unmet  = $this->product( $this->rule( 'min', 6 ), $this->stocked( 4 ) );
+		$backed = $this->product( $this->rule( 'min', 6 ), $this->stocked( 4, true ) );
+		$this->assertStringContainsString( 'The minimum is higher than the stock, so the stock decides.', $this->product_notice( $unmet->get_id() ) );
+		$this->assertSame( '', $this->product_notice( $backed->get_id() ) );
+	}
+
+	private function product_notice( int $product_id ): string {
+		$GLOBALS['post'] = get_post( $product_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		set_current_screen( 'product' );
+		return $this->notice();
+	}
+
 	public function test_site_health_good_without_problems(): void {
 		$this->product( $this->rule( 'min', 6 ) );
 		$this->assertSame( 'good', RuleChecker::run_test()['status'] );
