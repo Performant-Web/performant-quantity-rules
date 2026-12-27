@@ -18,7 +18,7 @@ const FASTEST = Math.floor( RUNS / 4 );
 const ADMIN_SCREENS = [ '/wp-admin/edit.php', '/wp-admin/users.php' ];
 
 type Medians = Record< string, { queries: number; total_ms: number } >;
-type Samples = Record< string, { queries: number; total_ms: number }[] >;
+type Samples = Record< string, { queries: number; total_ms: number; sql?: string[] }[] >;
 
 function median( values: number[] ): number {
 	const sorted = [ ...values ].sort( ( a, b ) => a - b );
@@ -156,9 +156,19 @@ test.describe( 'Org pain suite: nothing added to the front end', () => {
 		} );
 		const report = [ 'inactive → active, per URL:', ...figures.map( ( figure ) => `  ${ figure.line }` ) ].join( '\n' );
 		await testInfo.attach( 'frontend-zero-times.txt', { body: report, contentType: 'text/plain' } );
+		// Name the queries that only the active side ran, so a failure says what to look for.
+		const added = ( path: string ): string => {
+			const seen = new Map< string, number >();
+			for ( const sql of samples.off[ path ].find( ( row ) => row.sql )?.sql ?? [] ) {
+				seen.set( sql, ( seen.get( sql ) ?? 0 ) + 1 );
+			}
+			return ( samples.on[ path ].find( ( row ) => row.sql )?.sql ?? [] )
+				.filter( ( sql ) => ! ( seen.get( sql ) && seen.set( sql, seen.get( sql )! - 1 ) ) )
+				.join( '\n    ' );
+		};
 		const failures = figures
 			.filter( ( { addedQueries } ) => addedQueries !== 0 )
-			.map( ( { path, addedQueries } ) => `${ path }: ${ addedQueries } added queries (median)` );
+			.map( ( { path, addedQueries } ) => `${ path }: ${ addedQueries } added queries (median); only when active:\n    ${ added( path ) }` );
 		expect( failures, `+0 queries on the front end (SPEC §10)\n${ report }\n` ).toEqual( [] );
 	} );
 

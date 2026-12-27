@@ -59,6 +59,16 @@ function perfqr_perf_record(): void {
 	$log = json_decode( (string) stream_get_contents( $handle ), true );
 	$log = is_array( $log ) ? $log : array();
 
+	// The first sample of each URI in a batch also carries its SQL, so a failing comparison can name the query it added.
+	if ( empty( $log[ $uri ] ) ) {
+		$sample['sql'] = array_map(
+			static function ( $query ) {
+				// Ours carry their call stack, so the first failing run names who asked.
+				return (string) $query[0] . ( false !== strpos( (string) $query[0], 'perfqr_' ) ? ' /* ' . (string) ( $query[2] ?? '' ) . ' */' : '' );
+			},
+			(array) $wpdb->queries
+		);
+	}
 	$log[ $uri ][] = $sample;
 	ftruncate( $handle, 0 );
 	rewind( $handle );

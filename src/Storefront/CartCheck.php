@@ -56,7 +56,9 @@ final class CartCheck {
 	 * Flag each line whose product's total across lines breaks the rule. WooCommerce refuses checkout while an error stands.
 	 */
 	public static function check_cart(): void {
-		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+		// An empty cart breaks no rule, so read nothing: a block theme's Mini-Cart runs this check on every page for a
+		// visitor with no cart, and the cart limit options are not autoloaded (SPEC §10: +0 queries).
+		if ( ! function_exists( 'WC' ) || ! WC()->cart || ! WC()->cart->get_cart() ) {
 			return;
 		}
 		$totals = array();
