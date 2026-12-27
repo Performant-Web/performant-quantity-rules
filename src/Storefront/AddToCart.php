@@ -10,6 +10,7 @@ namespace Performant\QuantityRules\Storefront;
 use Performant\QuantityRules\Messages;
 use Performant\QuantityRules\Rules\Resolver;
 use Performant\QuantityRules\Rules\StockLimit;
+use Performant\QuantityRules\Rules\TotalLimits;
 
 /**
  * Refuses an add to cart whose line total breaks the rule, whatever sent it: the product page, a shop page by AJAX,
@@ -45,19 +46,69 @@ final class AddToCart {
 
 		$rules  = Resolver::rules( $product );
 		$limits = StockLimit::limits( $product );
-		// No rule and no stock cap: nothing to check, so return before reading the cart (SPEC §10). Sold individually
-		// is a limit of its own (one per order), so it still goes on to Messages.
-		if ( null === $rules['min'] && null === $rules['max'] && null === $rules['step'] && null === $limits['only_left']
-			&& ! $product->is_sold_individually() ) {
-			return $passed;
+		// No rule and no stock cap: only the cart and category maximums are left to check (SPEC §10). Sold
+		// individually is a limit of its own (one per order), so it still goes on to Messages.
+		$has_rule = null !== $rules['min'] || null !== $rules['max'] || null !== $rules['step'] || null !== $limits['only_left']
+			|| $product->is_sold_individually();
+		if ( $has_rule ) {
+			$in_cart = self::in_cart( (int) $product_id, (int) $variation_id );
+			$text    = Messages::for_quantity( $product, $limits, (int) $quantity + $in_cart, $in_cart );
+		} else {
+			$text = '';
 		}
-		$in_cart = self::in_cart( (int) $product_id, (int) $variation_id );
-		$text    = Messages::for_quantity( $product, $limits, (int) $quantity + $in_cart, $in_cart );
+		if ( '' === $text ) {
+			$text = self::total_refusal( $product, (int) $quantity );
+		}
 		if ( '' === $text ) {
 			return $passed;
 		}
 		wc_add_notice( esc_html( $text ), 'error' );
 		return false;
+	}
+
+	/**
+	 * The text for adding this quantity past the cart maximum or a category's total maximum, or ''. The cart
+	 * first, then the categories by name. A minimum never refuses an add (F11, F12).
+	 *
+	 * @param \WC_Product $product    The product or variation.
+	 * @param int         $quantity   The quantity being added, or the line's new quantity.
+	 * @param string      $except_key A cart line to leave out (the line being updated).
+	 */
+	public static function total_refusal( \WC_Product $product, int $quantity, string $except_key = '' ): string {
+		$room = TotalLimits::cart_room( $except_key );
+		if ( null !== $room && $quantity > $room ) {
+			return Messages::text(
+				'cart_max',
+				array(
+					'max'       => (int) TotalLimits::cart_limits()['max'],
+					'remaining' => $room,
+				)
+			);
+		}
+		$limiting = array();
+		foreach ( TotalLimits::category_room( $product, $except_key ) as $term_id => $left ) {
+			if ( $quantity > $left ) {
+				// The category may hold none of the cart yet, so read it rather than the cart's totals.
+				$term       = get_term( $term_id, 'product_cat' );
+				$limiting[] = array(
+					'name'      => $term instanceof \WP_Term ? wp_strip_all_tags( $term->name ) : '',
+					'max'       => (int) get_term_meta( $term_id, TotalLimits::TERM_MAX, true ),
+					'remaining' => $left,
+				);
+			}
+		}
+		if ( ! $limiting ) {
+			return '';
+		}
+		usort( $limiting, static fn( $a, $b ) => strcmp( $a['name'], $b['name'] ) );
+		return Messages::text(
+			'category_max',
+			array(
+				'category'  => $limiting[0]['name'],
+				'max'       => $limiting[0]['max'],
+				'remaining' => $limiting[0]['remaining'],
+			)
+		);
 	}
 
 	/**

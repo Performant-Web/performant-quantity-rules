@@ -9,6 +9,7 @@ namespace Performant\QuantityRules\Storefront;
 
 use Performant\QuantityRules\Messages;
 use Performant\QuantityRules\Rules\StockLimit;
+use Performant\QuantityRules\Rules\TotalLimits;
 
 /**
  * Refuses a cart update off the rule and flags lines a changed rule now breaks. Never changes a quantity (Must never 2).
@@ -41,6 +42,10 @@ final class CartCheck {
 		$others  = AddToCart::in_cart( (int) ( $values['product_id'] ?? 0 ), (int) ( $values['variation_id'] ?? 0 ), (string) $cart_item_key );
 		$text    = Messages::for_quantity( $product, StockLimit::limits( $product ), (int) $quantity + $others, $others );
 		if ( '' === $text ) {
+			// The line being updated is left out of the totals, so lowering a quantity is never refused.
+			$text = AddToCart::total_refusal( $product, (int) $quantity, (string) $cart_item_key );
+		}
+		if ( '' === $text ) {
 			return $passed;
 		}
 		wc_add_notice( esc_html( $text ), 'error' );
@@ -62,16 +67,82 @@ final class CartCheck {
 		$shown = array_map( static fn( $n ) => wp_strip_all_tags( $n['notice'] ), wc_get_notices( 'error' ) );
 		foreach ( WC()->cart->get_cart() as $line ) {
 			$product = $line['data'] ?? null;
-			if ( ! $product instanceof \WC_Product ) {
-				continue;
+			if ( $product instanceof \WC_Product ) {
+				$id = $product->get_id();
+				self::flag( $shown, Messages::for_quantity( $product, StockLimit::limits( $product ), $totals[ $id ] ?? 0 ) );
 			}
-			$id   = $product->get_id();
-			$text = Messages::for_quantity( $product, StockLimit::limits( $product ), $totals[ $id ] ?? 0 );
-			if ( '' === $text || in_array( $text, $shown, true ) ) {
-				continue;
-			}
-			$shown[] = $text;
-			wc_add_notice( esc_html( $text ), 'error' );
 		}
+		self::check_totals( $shown );
+	}
+
+	/**
+	 * Flag the cart and each category below its minimum or over its maximum. Nothing is changed (Must never 2).
+	 *
+	 * @param string[] $shown The error texts already shown; added to.
+	 */
+	private static function check_totals( array &$shown ): void {
+		$limits = TotalLimits::cart_limits();
+		$held   = TotalLimits::cart_quantity();
+		if ( null !== $limits['max'] && $held > $limits['max'] ) {
+			self::flag(
+				$shown,
+				Messages::text(
+					'cart_max',
+					array(
+						'max'       => $limits['max'],
+						'remaining' => 0,
+					)
+				)
+			);
+		}
+		if ( null !== $limits['min'] && TotalLimits::cart_missing() > 0 ) {
+			self::flag(
+				$shown,
+				Messages::text(
+					'cart_min',
+					array(
+						'min'     => $limits['min'],
+						'missing' => TotalLimits::cart_missing(),
+					)
+				)
+			);
+		}
+		$missing = TotalLimits::category_missing();
+		foreach ( TotalLimits::category_totals() as $term_id => $total ) {
+			if ( null !== $total['max'] && $total['quantity'] > $total['max'] ) {
+				$context = array(
+					'category'  => $total['name'],
+					'max'       => $total['max'],
+					'remaining' => 0,
+				);
+				self::flag( $shown, Messages::text( 'category_max', $context ) );
+			}
+			if ( isset( $missing[ $term_id ] ) ) {
+				self::flag(
+					$shown,
+					Messages::text(
+						'category_min',
+						array(
+							'category' => $total['name'],
+							'missing'  => $missing[ $term_id ],
+						)
+					)
+				);
+			}
+		}
+	}
+
+	/**
+	 * Add one error notice unless the same text is already shown.
+	 *
+	 * @param string[] $shown The texts already shown; added to.
+	 * @param string   $text  The text, or '' for none.
+	 */
+	private static function flag( array &$shown, string $text ): void {
+		if ( '' === $text || in_array( $text, $shown, true ) ) {
+			return;
+		}
+		$shown[] = $text;
+		wc_add_notice( esc_html( $text ), 'error' );
 	}
 }

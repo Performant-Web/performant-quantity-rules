@@ -10,6 +10,8 @@ namespace Performant\QuantityRules\Tests;
 use Performant\QuantityRules\Admin\TotalFields;
 use Performant\QuantityRules\Lifecycle;
 use Performant\QuantityRules\Rules\TotalLimits;
+use Performant\QuantityRules\Storefront\AddToCart;
+use Performant\QuantityRules\Storefront\CartCheck;
 use WP_UnitTestCase;
 
 /**
@@ -326,5 +328,113 @@ class CartLimitTest extends WP_UnitTestCase {
 			$limits
 		);
 		$this->assertSame( 22, $room );
+	}
+
+	/**
+	 * Run the add to cart check as the form handler and wc-ajax do; true when it passes.
+	 *
+	 * @param \WC_Product $product  The product.
+	 * @param int         $quantity The quantity.
+	 */
+	private function try_add( \WC_Product $product, int $quantity ): bool {
+		wc_clear_notices();
+		if ( ! has_filter( 'woocommerce_add_to_cart_validation', array( AddToCart::class, 'validate' ) ) ) {
+			AddToCart::register();
+		}
+		return (bool) apply_filters( 'woocommerce_add_to_cart_validation', true, $product->get_id(), $quantity ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's filter.
+	}
+
+	private function notices(): string {
+		return wp_strip_all_tags( implode( ' ', wp_list_pluck( wc_get_notices( 'error' ), 'notice' ) ) );
+	}
+
+	public function test_adding_past_the_cart_maximum_is_refused_and_the_cart_unchanged() {
+		update_option( 'perfqr_cart_max', '20' );
+		TotalLimits::flush();
+		$this->fill_cart( 18 );
+		$before = WC()->cart->get_cart_contents_count();
+		$box    = new \WC_Product_Simple();
+		$box->set_regular_price( '1' );
+		$box->save();
+
+		$this->assertFalse( $this->try_add( $box, 5 ) );
+		$this->assertSame( 'Your cart can hold 20 items; you can add 2 more.', $this->notices() );
+		$this->assertSame( $before, WC()->cart->get_cart_contents_count() );
+		$this->assertTrue( $this->try_add( $box, 2 ) );
+	}
+
+	public function test_a_cart_minimum_never_refuses_an_add_and_is_flagged_at_checkout() {
+		update_option( 'perfqr_cart_min', '12' );
+		TotalLimits::flush();
+		$this->fill_cart( 8 );
+		$box = new \WC_Product_Simple();
+		$box->set_regular_price( '1' );
+		$box->save();
+		$this->assertTrue( $this->try_add( $box, 1 ) );
+
+		wc_clear_notices();
+		CartCheck::check_cart();
+		$this->assertSame( 'Your cart needs at least 12 items; add 4 more.', $this->notices() );
+		$this->assertSame( 8, WC()->cart->get_cart_contents_count() );
+	}
+
+	public function test_an_empty_cart_gets_no_notice() {
+		update_option( 'perfqr_cart_min', '12' );
+		TotalLimits::flush();
+		wc_clear_notices();
+		CartCheck::check_cart();
+		$this->assertSame( '', $this->notices() );
+	}
+
+	public function test_a_cart_over_a_lowered_maximum_is_flagged_not_changed() {
+		$this->fill_cart( 8 );
+		update_option( 'perfqr_cart_max', '5' );
+		TotalLimits::flush();
+		wc_clear_notices();
+		CartCheck::check_cart();
+		$this->assertStringContainsString( 'Your cart can hold 5 items and is full.', $this->notices() );
+		$this->assertSame( 8, WC()->cart->get_cart_contents_count() );
+	}
+
+	public function test_updating_a_line_leaves_that_line_out_of_the_maximum() {
+		update_option( 'perfqr_cart_max', '10' );
+		TotalLimits::flush();
+		$keys = $this->fill_cart( 6, 4 );
+		$item = WC()->cart->get_cart()[ $keys[0] ];
+		wc_clear_notices();
+		$this->assertTrue( CartCheck::validate_update( true, $keys[0], $item, 6 ) );
+		$this->assertTrue( CartCheck::validate_update( true, $keys[0], $item, 2 ) );
+		$this->assertFalse( CartCheck::validate_update( true, $keys[0], $item, 7 ) );
+	}
+
+	public function test_twenty_lines_with_a_cart_limit_and_two_category_totals_stay_in_budget() {
+		update_option( 'perfqr_cart_max', '500' );
+		update_option( 'perfqr_cart_min', '2' );
+		$cats = array();
+		for ( $i = 0; $i < 2; $i++ ) {
+			$cats[] = self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+			update_term_meta( $cats[ $i ], 'perfqr_total_max', '400' );
+			update_term_meta( $cats[ $i ], 'perfqr_total_min', '2' );
+		}
+		for ( $i = 0; $i < 20; $i++ ) {
+			$product = new \WC_Product_Simple();
+			$product->set_regular_price( '1' );
+			$product->set_category_ids( array( $cats[ $i % 2 ] ) );
+			$product->save();
+			WC()->cart->add_to_cart( $product->get_id(), 1 );
+		}
+		$extra = new \WC_Product_Simple();
+		$extra->set_regular_price( '1' );
+		$extra->set_category_ids( array( $cats[0] ) );
+		$extra->save();
+		TotalLimits::flush();
+		wp_cache_flush();
+		WC()->cart->get_cart_from_session();
+		global $wpdb;
+
+		$start = $wpdb->num_queries;
+		$this->try_add( $extra, 1 );
+		CartCheck::check_cart();
+		$this->assertLessThanOrEqual( 60, $wpdb->num_queries - $start );
 	}
 }
