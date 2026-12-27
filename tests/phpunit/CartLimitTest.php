@@ -386,6 +386,16 @@ class CartLimitTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->notices() );
 	}
 
+	public function test_an_empty_cart_check_reads_no_cart_limit_option() {
+		// A block theme's Mini-Cart runs the cart check on every page for a visitor with an empty cart (SPEC §10: +0 queries).
+		global $wpdb;
+		wp_cache_flush();
+		TotalLimits::flush();
+		$before = $wpdb->num_queries;
+		CartCheck::check_cart();
+		$this->assertSame( 0, $wpdb->num_queries - $before );
+	}
+
 	public function test_a_cart_over_a_lowered_maximum_is_flagged_not_changed() {
 		$this->fill_cart( 8 );
 		update_option( 'perfqr_cart_max', '5' );
