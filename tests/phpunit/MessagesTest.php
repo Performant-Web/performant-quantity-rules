@@ -190,6 +190,121 @@ class MessagesTest extends WP_UnitTestCase {
 		$this->assertSame( 'Box of nails has a maximum of 50 and your cart already has 60, so no more can be added.', $text );
 	}
 
+	public function test_cart_max_says_how_many_more_fit() {
+		$this->assertSame(
+			'Your cart can hold 20 items; you can add 2 more.',
+			Messages::text(
+				'cart_max',
+				array(
+					'max'       => 20,
+					'remaining' => 2,
+				)
+			)
+		);
+		$this->assertSame(
+			'Your cart can hold 1 item; you can add 1 more.',
+			Messages::text(
+				'cart_max',
+				array(
+					'max'       => 1,
+					'remaining' => 1,
+				)
+			)
+		);
+	}
+
+	public function test_cart_max_with_no_room_says_the_cart_is_full() {
+		$this->assertSame(
+			'Your cart can hold 20 items and is full.',
+			Messages::text(
+				'cart_max',
+				array(
+					'max'       => 20,
+					'remaining' => 0,
+				)
+			)
+		);
+		$this->assertSame(
+			'Your cart can hold 1 item and is full.',
+			Messages::text(
+				'cart_max',
+				array(
+					'max'       => 1,
+					'remaining' => 0,
+				)
+			)
+		);
+	}
+
+	public function test_cart_min_says_how_many_more_are_needed() {
+		$this->assertSame(
+			'Your cart needs at least 12 items; add 4 more.',
+			Messages::text(
+				'cart_min',
+				array(
+					'min'     => 12,
+					'missing' => 4,
+				)
+			)
+		);
+		$this->assertSame(
+			'Your cart needs at least 1 item; add 1 more.',
+			Messages::text(
+				'cart_min',
+				array(
+					'min'     => 1,
+					'missing' => 1,
+				)
+			)
+		);
+	}
+
+	public function test_the_cart_texts_pass_through_the_filter_with_their_codes() {
+		$codes    = array();
+		$callback = function ( $text, $code ) use ( &$codes ) {
+			$codes[] = $code;
+			return $text;
+		};
+		add_filter( 'perfqr_message', $callback, 10, 2 );
+		Messages::text(
+			'cart_max',
+			array(
+				'max'       => 20,
+				'remaining' => 2,
+			)
+		);
+		Messages::text(
+			'cart_max',
+			array(
+				'max'       => 20,
+				'remaining' => 0,
+			)
+		);
+		Messages::text(
+			'cart_min',
+			array(
+				'min'     => 12,
+				'missing' => 4,
+			)
+		);
+		remove_filter( 'perfqr_message', $callback, 10 );
+
+		$this->assertSame( array( 'cart_max', 'cart_max', 'cart_min' ), $codes );
+	}
+
+	public function test_cart_numbers_are_formatted_for_the_locale() {
+		$this->assertSame(
+			'Your cart can hold 2,000 items; you can add 1,500 more.',
+			Messages::text(
+				'cart_max',
+				array(
+					'max'       => 2000,
+					'remaining' => 1500,
+				)
+			)
+		);
+	}
+
 	public function test_filter_receives_text_code_and_context_and_replaces_the_text() {
 		$seen     = array();
 		$callback = function ( $text, $code, $context ) use ( &$seen ) {

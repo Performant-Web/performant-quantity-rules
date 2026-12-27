@@ -54,6 +54,7 @@ final class Plugin {
 			Admin\CategoryFields::register();
 			Admin\RoleFields::register();
 			Admin\RuleChecker::register();
+			Admin\TotalFields::register();
 			Lifecycle::register();
 		}
 

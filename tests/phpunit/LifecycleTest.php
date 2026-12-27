@@ -23,6 +23,8 @@ class LifecycleTest extends WP_UnitTestCase {
 	public function tear_down() {
 		remove_filter( 'woocommerce_get_settings_products', array( Lifecycle::class, 'settings' ) );
 		delete_option( 'perfqr_keep_data' );
+		delete_option( 'perfqr_cart_min' );
+		delete_option( 'perfqr_cart_max' );
 		parent::tear_down();
 	}
 
@@ -55,6 +57,8 @@ class LifecycleTest extends WP_UnitTestCase {
 
 		$this->assertSame( array(), $this->leftover_meta() );
 		$this->assertFalse( get_option( 'perfqr_keep_data' ) );
+		$this->assertFalse( get_option( 'perfqr_cart_min' ) );
+		$this->assertFalse( get_option( 'perfqr_cart_max' ) );
 		$this->assertSame( array(), $this->perfqr_option_names() );
 		$this->assertInstanceOf( \WP_Post::class, get_post( $ids['product'] ) );
 		$this->assertInstanceOf( \WP_Post::class, get_post( $ids['variation'] ) );
@@ -81,6 +85,8 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( 'customer', get_post_meta( $ids['product'], '_perfqr_roles', true )[0]['role'] );
 		$this->assertSame( 'guest', get_term_meta( $ids['term'], 'perfqr_roles', true )[0]['role'] );
 		$this->assertSame( 'yes', get_option( 'perfqr_keep_data' ) );
+		$this->assertSame( '12', get_option( 'perfqr_cart_min' ) );
+		$this->assertSame( '20', get_option( 'perfqr_cart_max' ) );
 	}
 
 	public function test_uninstall_on_a_network_honours_each_sites_choice() {
@@ -215,6 +221,9 @@ class LifecycleTest extends WP_UnitTestCase {
 		);
 
 		$order = wc_create_order();
+
+		update_option( 'perfqr_cart_min', '12', false );
+		update_option( 'perfqr_cart_max', '20', false );
 
 		return array(
 			'product'   => $product->get_id(),

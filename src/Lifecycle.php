@@ -22,6 +22,8 @@ final class Lifecycle {
 
 	private const TERM_META = array( 'perfqr_min', 'perfqr_max', 'perfqr_step', 'perfqr_roles' );
 
+	private const OPTIONS = array( self::KEEP_DATA, Rules\TotalLimits::MIN_OPTION, Rules\TotalLimits::MAX_OPTION );
+
 	/**
 	 * Activation. Stores nothing, schedules nothing and makes no request. Nothing is per site, so network
 	 * activation needs no loop over the sites (SPEC §11).
@@ -42,7 +44,7 @@ final class Lifecycle {
 
 	/**
 	 * Uninstall, called from uninstall.php without booting the plugin. On every site that has not ticked
-	 * "Keep quantity rules", removes our post meta, term meta and option. Products, variations, categories and
+	 * "Keep quantity rules", removes our post meta, term meta and options. Products, variations, categories and
 	 * orders are never deleted or changed (SPEC §14, §11: per site).
 	 *
 	 * @return void
@@ -79,7 +81,9 @@ final class Lifecycle {
 		foreach ( self::TERM_META as $key ) {
 			delete_metadata( 'term', 0, $key, '', true );
 		}
-		delete_option( self::KEEP_DATA );
+		foreach ( self::OPTIONS as $option ) {
+			delete_option( $option );
+		}
 	}
 
 	/**

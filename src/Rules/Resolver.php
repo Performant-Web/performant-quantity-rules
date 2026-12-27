@@ -286,11 +286,12 @@ final class Resolver {
 
 	/**
 	 * Make a filtered rule safe: each field a whole number from 1 to the largest value, else null.
+	 * TotalLimits uses it for the cart limits too, so a filter's value is read the same way everywhere.
 	 *
 	 * @param mixed $rules Whatever a filter returned.
 	 * @return array{min: int|null, max: int|null, step: int|null}
 	 */
-	private static function normalise( mixed $rules ): array {
+	public static function normalise( mixed $rules ): array {
 		$rules = is_array( $rules ) ? $rules : array();
 		$out   = array();
 		foreach ( Store::FIELDS as $field ) {
