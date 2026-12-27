@@ -32,6 +32,8 @@ test.describe( 'Cart limit', () => {
 	} );
 
 	test( 'stops the order below the cart minimum on the Cart and Checkout blocks', async ( { page } ) => {
+		// The page is signed in as the admin, so the 18 the test above added is still in this cart: 18 + 8 is over the maximum of 20.
+		testsCli( 'wp wc tool run clear_sessions --user=1' );
 		useCart( 'block' );
 		useTheme( 'block' );
 		await page.goto( find( 'lab-no-rule' ).url );
