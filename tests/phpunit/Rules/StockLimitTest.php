@@ -85,6 +85,31 @@ class StockLimitTest extends WP_UnitTestCase {
 		$this->assertFalse( StockLimit::allows( $limits, 5 ) );
 	}
 
+	public function test_role_minimum_above_stock_still_lets_the_last_units_be_bought() {
+		$product = $this->product( 4 );
+		$product->update_meta_data(
+			'_perfqr_roles',
+			array(
+				array(
+					'role' => 'customer',
+					'min'  => 24,
+					'max'  => null,
+					'step' => null,
+				),
+			)
+		);
+		$product->save();
+		$user = self::factory()->user->create_and_get( array( 'role' => 'customer' ) );
+		wp_set_current_user( $user->ID );
+		Resolver::flush();
+
+		$this->assertSame( 24, Resolver::rules( $product )['min'] );
+		$limits = StockLimit::limits( $product );
+		$this->assertSame( 1, $limits['min'] );
+		$this->assertSame( 4, $limits['max'] );
+		wp_set_current_user( 0 );
+	}
+
 	public function test_backorders_keep_the_rule() {
 		$limits = StockLimit::apply( $this->rule( 6 ), $this->product( 4, 'notify' ) );
 

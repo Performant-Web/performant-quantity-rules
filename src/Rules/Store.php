@@ -59,6 +59,26 @@ final class Store {
 	}
 
 	/**
+	 * Read the role rows stored on a product (a variation has none).
+	 *
+	 * @param \WC_Product $product The product.
+	 * @return array<int, array{role: string, min: int|null, max: int|null, step: int|null}>
+	 */
+	public static function product_roles( \WC_Product $product ): array {
+		return self::role_rows( $product->get_meta( '_perfqr_roles', true ) );
+	}
+
+	/**
+	 * Read the role rows stored on a category.
+	 *
+	 * @param int $term_id The product category's term id.
+	 * @return array<int, array{role: string, min: int|null, max: int|null, step: int|null}>
+	 */
+	public static function term_roles( int $term_id ): array {
+		return self::role_rows( get_term_meta( $term_id, 'perfqr_roles', true ) );
+	}
+
+	/**
 	 * Check a submitted rule. Nothing is stored when any field is refused, so `values` is then empty.
 	 *
 	 * @param array<string, mixed> $raw The submitted fields, already unslashed. Missing keys count as blank.
@@ -142,6 +162,28 @@ final class Store {
 				update_term_meta( $term_id, $key, (string) $value );
 			}
 		}
+	}
+
+	/**
+	 * Role rows from a stored value; anything that is not a list of rows with a role reads as no rows.
+	 *
+	 * @param mixed $stored The raw meta value.
+	 * @return array<int, array{role: string, min: int|null, max: int|null, step: int|null}>
+	 */
+	private static function role_rows( mixed $stored ): array {
+		$rows = array();
+		foreach ( is_array( $stored ) ? $stored : array() as $row ) {
+			if ( ! is_array( $row ) || ! is_string( $row['role'] ?? null ) || '' === $row['role'] ) {
+				continue;
+			}
+			$rows[] = array(
+				'role' => $row['role'],
+				'min'  => self::stored( $row['min'] ?? null ),
+				'max'  => self::stored( $row['max'] ?? null ),
+				'step' => self::stored( $row['step'] ?? null ),
+			);
+		}
+		return $rows;
 	}
 
 	/**

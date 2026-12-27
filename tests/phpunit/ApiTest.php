@@ -82,6 +82,29 @@ class ApiTest extends WP_UnitTestCase {
 		$this->assertSame( 12, perfqr_get_rules( $product )['step'] );
 	}
 
+	public function test_user_argument_picks_the_role_rule_and_no_rows_equals_v01() {
+		$with = $this->product( $this->rule( 6 ) );
+		$with->update_meta_data(
+			'_perfqr_roles',
+			array(
+				array(
+					'role' => 'customer',
+					'min'  => 24,
+					'max'  => null,
+					'step' => null,
+				),
+			)
+		);
+		$with->save();
+		$plain = $this->product( $this->rule( 6 ) );
+		$user  = self::factory()->user->create_and_get( array( 'role' => 'customer' ) );
+
+		$this->assertSame( 24, perfqr_get_rules( $with, $user )['min'] );
+		$this->assertSame( 24, perfqr_get_rules( $with, $user->ID )['min'] );
+		$this->assertSame( 6, perfqr_get_rules( $with )['min'] );
+		$this->assertSame( $this->rule( 6 ), perfqr_get_rules( $plain, $user ) );
+	}
+
 	public function test_unknown_id_and_other_inputs_give_all_nulls() {
 		$none = $this->rule();
 
