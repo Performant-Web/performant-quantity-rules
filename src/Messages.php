@@ -18,8 +18,9 @@ final class Messages {
 	/**
 	 * The text for a code.
 	 *
-	 * @param string               $code    minimum, maximum, maximum_in_cart, step or only_left.
-	 * @param array<string, mixed> $context product (\WC_Product) and the integers the code needs.
+	 * @param string               $code    minimum, maximum, maximum_in_cart, step, only_left, cart_max or cart_min.
+	 * @param array<string, mixed> $context product (\WC_Product) and the integers the code needs; the cart codes
+	 *                                      need no product: cart_max takes max and remaining, cart_min min and missing.
 	 * @return string Plain text, or '' for an unknown code.
 	 */
 	public static function text( string $code, array $context ): string {
@@ -103,6 +104,11 @@ final class Messages {
 				return self::maximum_in_cart( $context );
 			case 'step':
 				return self::step( $context );
+			case 'cart_max':
+				return self::cart_max( $context );
+			case 'cart_min':
+				/* translators: 1: the cart minimum quantity, 2: how many more items are needed. */
+				return sprintf( _n( 'Your cart needs at least %1$s item; add %2$s more.', 'Your cart needs at least %1$s items; add %2$s more.', (int) ( $context['min'] ?? 0 ), 'performant-quantity-rules-for-woocommerce' ), self::number( $context, 'min' ), self::number( $context, 'missing' ) );
 			case 'only_left':
 				$count = (int) ( $context['count'] ?? 0 );
 				/* translators: %s: units left in stock. */
@@ -126,6 +132,21 @@ final class Messages {
 		}
 		/* translators: 1: product name, 2: the maximum quantity, 3: quantity already in the cart, 4: how many more may be added. */
 		return sprintf( __( '%1$s has a maximum of %2$s and your cart already has %3$s. You can add %4$s more.', 'performant-quantity-rules-for-woocommerce' ), $name, $max, $in_cart, self::number( $context, 'remaining' ) );
+	}
+
+	/**
+	 * The cart maximum (F11): how many more items fit, or that the cart is full.
+	 *
+	 * @param array<string, mixed> $context max, remaining.
+	 */
+	private static function cart_max( array $context ): string {
+		$max = (int) ( $context['max'] ?? 0 );
+		if ( (int) ( $context['remaining'] ?? 0 ) <= 0 ) {
+			/* translators: %s: the cart maximum quantity. */
+			return sprintf( _n( 'Your cart can hold %s item and is full.', 'Your cart can hold %s items and is full.', $max, 'performant-quantity-rules-for-woocommerce' ), self::number( $context, 'max' ) );
+		}
+		/* translators: 1: the cart maximum quantity, 2: how many more items may be added. */
+		return sprintf( _n( 'Your cart can hold %1$s item; you can add %2$s more.', 'Your cart can hold %1$s items; you can add %2$s more.', $max, 'performant-quantity-rules-for-woocommerce' ), self::number( $context, 'max' ), self::number( $context, 'remaining' ) );
 	}
 
 	/**
