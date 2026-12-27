@@ -13,13 +13,13 @@ namespace Performant\QuantityRules\Rules;
  */
 final class Resolver {
 
-	private const POST_KEYS = array( '_perfqr_min', '_perfqr_max', '_perfqr_step' );
-	private const TERM_KEYS = array( 'perfqr_min', 'perfqr_max', 'perfqr_step' );
+	private const POST_KEYS = array( '_perfqr_min', '_perfqr_max', '_perfqr_step', '_perfqr_roles' );
+	private const TERM_KEYS = array( 'perfqr_min', 'perfqr_max', 'perfqr_step', 'perfqr_roles' );
 
 	/**
-	 * Results for this request, by product id (SPEC §10: one lookup per product).
+	 * Results for this request, by product id and roles (SPEC §10: one lookup per product).
 	 *
-	 * @var array<int, array{min: int|null, max: int|null, step: int|null}>
+	 * @var array<string, array{min: int|null, max: int|null, step: int|null}>
 	 */
 	private static array $memo = array();
 
@@ -88,16 +88,19 @@ final class Resolver {
 	/**
 	 * The effective rule for a product or variation, before stock.
 	 *
-	 * @param \WC_Product $product The product or variation.
+	 * @param \WC_Product   $product The product or variation.
+	 * @param \WP_User|null $user    Whose roles count; null is the current user.
 	 * @return array{min: int|null, max: int|null, step: int|null}
 	 */
-	public static function rules( \WC_Product $product ): array {
-		$id = $product->get_id();
+	public static function rules( \WC_Product $product, ?\WP_User $user = null ): array {
+		$roles = RoleRules::roles( $user );
+		sort( $roles );
+		$id = $product->get_id() . '|' . implode( ',', $roles );
 		if ( isset( self::$memo[ $id ] ) ) {
 			return self::$memo[ $id ];
 		}
 
-		$rules = self::resolve( $product );
+		$rules = self::resolve( $product, $roles );
 
 		/**
 		 * Filters the effective rule for a product, before stock.
@@ -116,23 +119,38 @@ final class Resolver {
 	 * Apply precedence without the filter.
 	 *
 	 * @param \WC_Product $product The product or variation.
+	 * @param string[]    $roles   The roles that count.
 	 * @return array{min: int|null, max: int|null, step: int|null}
 	 */
-	private static function resolve( \WC_Product $product ): array {
+	private static function resolve( \WC_Product $product, array $roles ): array {
 		$rules  = Store::product( $product );
 		$source = $product;
 		if ( $product->is_type( 'variation' ) ) {
 			$parent = wc_get_product( $product->get_parent_id() );
 			if ( $parent instanceof \WC_Product ) {
 				$source = $parent;
-				$rules  = self::fill( $rules, Store::product( $parent ) );
+				$rules  = self::fill( $rules, self::level( Store::product_roles( $parent ), Store::product( $parent ), $roles ) );
 			}
+		} else {
+			$rules = self::level( Store::product_roles( $product ), $rules, $roles );
 		}
 
 		if ( in_array( null, $rules, true ) ) {
-			$rules = self::fill( $rules, self::categories_rule( $source->get_category_ids() ) );
+			$rules = self::fill( $rules, self::categories_rule( $source->get_category_ids(), $roles ) );
 		}
 		return $rules;
+	}
+
+	/**
+	 * One level: role fields replace the general ones; a blank role field keeps the general one.
+	 *
+	 * @param array<int, array{role: string, min: int|null, max: int|null, step: int|null}> $rows    Role rows.
+	 * @param array<string, int|null>                                                       $general General rule.
+	 * @param string[]                                                                      $roles   Roles that count.
+	 * @return array{min: int|null, max: int|null, step: int|null}
+	 */
+	private static function level( array $rows, array $general, array $roles ): array {
+		return self::fill( RoleRules::pick( $rows, $roles ), $general );
 	}
 
 	/**
@@ -153,10 +171,11 @@ final class Resolver {
 	/**
 	 * The combined rule of several categories: highest minimum, lowest maximum, least common multiple of the steps.
 	 *
-	 * @param int[] $category_ids The product's category ids.
+	 * @param int[]    $category_ids The product's category ids.
+	 * @param string[] $roles        The roles that count.
 	 * @return array{min: int|null, max: int|null, step: int|null}
 	 */
-	private static function categories_rule( array $category_ids ): array {
+	private static function categories_rule( array $category_ids, array $roles ): array {
 		$none = array(
 			'min'  => null,
 			'max'  => null,
@@ -185,7 +204,7 @@ final class Resolver {
 		$maxes = array();
 		$steps = array();
 		foreach ( $chains as $chain ) {
-			$rule = self::inherited( $chain );
+			$rule = self::inherited( $chain, $roles );
 			if ( null !== $rule['min'] ) {
 				$mins[] = $rule['min'];
 			}
@@ -222,17 +241,18 @@ final class Resolver {
 	/**
 	 * One category's rule: each field from the nearest of it and its ancestors that has a value.
 	 *
-	 * @param int[] $chain The category then its ancestors.
+	 * @param int[]    $chain The category then its ancestors.
+	 * @param string[] $roles The roles that count.
 	 * @return array{min: int|null, max: int|null, step: int|null}
 	 */
-	private static function inherited( array $chain ): array {
+	private static function inherited( array $chain, array $roles ): array {
 		$rule = array(
 			'min'  => null,
 			'max'  => null,
 			'step' => null,
 		);
 		foreach ( $chain as $term_id ) {
-			$rule = self::fill( $rule, Store::term( $term_id ) );
+			$rule = self::fill( $rule, self::level( Store::term_roles( $term_id ), Store::term( $term_id ), $roles ) );
 		}
 		return $rule;
 	}
@@ -243,7 +263,7 @@ final class Resolver {
 	 * @param int[] $steps The steps.
 	 * @return int|null
 	 */
-	private static function lcm( array $steps ): ?int {
+	public static function lcm( array $steps ): ?int {
 		if ( ! $steps ) {
 			return null;
 		}

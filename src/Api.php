@@ -31,16 +31,20 @@ final class Api {
 	/**
 	 * The effective rule for a product or variation.
 	 *
-	 * @param \WC_Product|int $product A product or variation, or its id. Anything else gives no rule.
+	 * @param \WC_Product|int   $product A product or variation, or its id. Anything else gives no rule.
+	 * @param \WP_User|int|null $user    Whose roles count; anything else is the current user.
 	 * @return array{min: int|null, max: int|null, step: int|null}
 	 */
-	public static function get_rules( $product ): array {
+	public static function get_rules( $product, $user = null ): array {
 		if ( is_int( $product ) ) {
 			$product = wc_get_product( $product );
 		}
 		if ( ! $product instanceof \WC_Product ) {
 			return self::none();
 		}
-		return Resolver::rules( $product );
+		if ( is_int( $user ) ) {
+			$user = get_userdata( $user );
+		}
+		return Resolver::rules( $product, $user instanceof \WP_User ? $user : null );
 	}
 }
