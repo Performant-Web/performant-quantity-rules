@@ -165,6 +165,100 @@ final class Store {
 	}
 
 	/**
+	 * Check a submitted "Rules for roles" table. Any refused row refuses the whole table: `values` is then empty.
+	 * A row with no role is skipped, which is how a row is removed.
+	 *
+	 * @param array<mixed> $raw The submitted rows, already unslashed: each array{role, min, max, step}.
+	 * @return array{values: list<array{role: string, min: int|null, max: int|null, step: int|null}>, errors: list<string>}
+	 */
+	public static function parse_roles( array $raw ): array {
+		$names  = self::role_names();
+		$values = array();
+		$errors = array();
+		foreach ( $raw as $row ) {
+			$row  = is_array( $row ) ? $row : array();
+			$role = is_scalar( $row['role'] ?? null ) ? trim( (string) $row['role'] ) : '';
+			if ( '' === $role ) {
+				continue;
+			}
+			$name = $names[ $role ] ?? $role;
+			if ( ! isset( $names[ $role ] ) ) {
+				/* translators: %s: the role name. */
+				$errors[] = sprintf( __( 'Rules for roles: %s is not a role on this site.', 'performant-quantity-rules-for-woocommerce' ), $name );
+				continue;
+			}
+			if ( in_array( $role, array_column( $values, 'role' ), true ) ) {
+				/* translators: %s: the role name. */
+				$errors[] = sprintf( __( 'Rules for roles: %s is listed twice.', 'performant-quantity-rules-for-woocommerce' ), $name );
+				continue;
+			}
+			$parsed = self::parse( $row );
+			foreach ( $parsed['errors'] as $message ) {
+				/* translators: 1: the role name, 2: what is wrong with the field. */
+				$errors[] = sprintf( __( 'Rules for roles, %1$s: %2$s', 'performant-quantity-rules-for-woocommerce' ), $name, $message );
+			}
+			$values[] = array(
+				'role' => $role,
+				'min'  => $parsed['values']['min'] ?? null,
+				'max'  => $parsed['values']['max'] ?? null,
+				'step' => $parsed['values']['step'] ?? null,
+			);
+		}
+		return $errors ? array(
+			'values' => array(),
+			'errors' => array_values( array_unique( $errors ) ),
+		) : array(
+			'values' => $values,
+			'errors' => array(),
+		);
+	}
+
+	/**
+	 * The roles a row may name, keyed by role: the site's registered roles, translated, then "guest".
+	 *
+	 * @return array<string, string>
+	 */
+	public static function role_names(): array {
+		$names                     = array_map( 'translate_user_role', wp_roles()->get_names() );
+		$names[ RoleRules::GUEST ] = __( 'Guest (not logged in)', 'performant-quantity-rules-for-woocommerce' );
+		return $names;
+	}
+
+	/**
+	 * Write parsed role rows to a product. No rows deletes the key; it is never stored empty. Does not save.
+	 *
+	 * @param \WC_Product                                                             $product The product.
+	 * @param list<array{role: string, min: int|null, max: int|null, step: int|null}> $rows    Rows from parse_roles().
+	 */
+	public static function set_product_roles( \WC_Product $product, array $rows ): void {
+		if ( self::product_roles( $product ) === $rows ) {
+			return;
+		}
+		if ( $rows ) {
+			$product->update_meta_data( '_perfqr_roles', $rows );
+		} else {
+			$product->delete_meta_data( '_perfqr_roles' );
+		}
+	}
+
+	/**
+	 * Write parsed role rows to a category. No rows deletes the key; nothing is written to a term that does not exist.
+	 *
+	 * @param positive-int                                                            $term_id The product category's term id.
+	 * @param list<array{role: string, min: int|null, max: int|null, step: int|null}> $rows    Rows from parse_roles().
+	 */
+	public static function save_term_roles( int $term_id, array $rows ): void {
+		if ( self::term_roles( $term_id ) === $rows || ! get_term( $term_id, 'product_cat' ) instanceof \WP_Term ) {
+			return;
+		}
+		if ( $rows ) {
+			update_term_meta( $term_id, 'perfqr_roles', $rows );
+		} else {
+			delete_term_meta( $term_id, 'perfqr_roles' );
+		}
+	}
+
+	/**
 	 * Role rows from a stored value; anything that is not a list of rows with a role reads as no rows.
 	 *
 	 * @param mixed $stored The raw meta value.

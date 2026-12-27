@@ -18,9 +18,9 @@ final class Lifecycle {
 
 	private const KEEP_DATA = 'perfqr_keep_data';
 
-	private const POST_META = array( '_perfqr_min', '_perfqr_max', '_perfqr_step' );
+	private const POST_META = array( '_perfqr_min', '_perfqr_max', '_perfqr_step', '_perfqr_roles' );
 
-	private const TERM_META = array( 'perfqr_min', 'perfqr_max', 'perfqr_step' );
+	private const TERM_META = array( 'perfqr_min', 'perfqr_max', 'perfqr_step', 'perfqr_roles' );
 
 	/**
 	 * Activation. Stores nothing, schedules nothing and makes no request. Nothing is per site, so network
