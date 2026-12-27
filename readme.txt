@@ -34,6 +34,18 @@ The messages are translatable. Developers can change any of them with the `perfq
 
 Yes. The quantity selector in the Cart block steps by the rule and stops at the minimum and maximum. When a rule changes and a line in the cart no longer fits, the Cart and Checkout blocks show our message for that line, keep the quantity as it is and do not let the order be placed. A request sent straight to the Store API with a quantity off the rule is refused with an error code starting `perfqr_` and the cart is left unchanged.
 
+= Does it work with my theme, page builder or cache? =
+
+Yes. The rule is checked on the server when an item is added to the cart and when the cart or checkout changes. A theme, page builder or cached page that shows its own quantity field can show the wrong limits, but it can never put a wrong quantity in the cart.
+
+Our checks run against a block theme (Twenty Twenty-Five), a classic theme, and a theme that prints its own quantity field. On product pages with a rule, a small script sets the minimum, maximum and step on such a field.
+
+Page caches work for the same reason: the check runs on the server, so a cached product page cannot add a quantity the rule refuses.
+
+If another quantity plugin also sets limits, the stricter limit is shown and we do not remove its limits.
+
+Page builders: the server check applies to any builder's add-to-cart button. We have not yet tested a specific page builder, so this entry names none.
+
 = Where do the rules not apply? =
 
 Rules apply to the storefront: the product page, the cart, the checkout and the Cart and Checkout blocks. Orders created in the admin, orders created through the REST API outside the Store API, imports, subscription renewals and orders other plugins create in code are not checked, so the store can always make an order by hand.
