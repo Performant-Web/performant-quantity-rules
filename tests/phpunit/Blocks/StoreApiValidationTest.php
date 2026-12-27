@@ -9,6 +9,7 @@ namespace Performant\QuantityRules\Tests\Blocks;
 
 use Performant\QuantityRules\Blocks\StoreApiLimits;
 use Performant\QuantityRules\Rules\Resolver;
+use Performant\QuantityRules\Rules\TotalLimits;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -179,5 +180,113 @@ class StoreApiValidationTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Box', wp_json_encode( $response->get_data() ) );
 		$this->assertSame( $before, $this->order_count() );
 		$this->assertSame( 3, $this->cart()['items'][0]['quantity'] );
+	}
+
+	private function add( \WC_Product $product, int $quantity ): \WP_REST_Response {
+		return $this->post(
+			'/wc/store/v1/cart/add-item',
+			array(
+				'id'       => $product->get_id(),
+				'quantity' => $quantity,
+			)
+		);
+	}
+
+	private function checkout(): \WP_REST_Response {
+		return $this->post(
+			'/wc/store/v1/checkout',
+			array(
+				'billing_address' => array( 'email' => 'a@example.com' ),
+				'payment_method'  => 'bacs',
+			)
+		);
+	}
+
+	private function category( string $name, array $meta ): int {
+		$term = wp_insert_term( $name, 'product_cat' );
+		foreach ( $meta as $key => $value ) {
+			update_term_meta( $term['term_id'], $key, $value );
+		}
+		return (int) $term['term_id'];
+	}
+
+	public function tear_down() {
+		delete_option( TotalLimits::MIN_OPTION );
+		delete_option( TotalLimits::MAX_OPTION );
+		TotalLimits::flush();
+		parent::tear_down();
+	}
+
+	public function test_add_item_past_the_cart_maximum_is_refused_and_the_cart_stays() {
+		update_option( TotalLimits::MAX_OPTION, 20 );
+		TotalLimits::flush();
+		$product = $this->product( array() );
+		$this->assertSame( 201, $this->add( $product, 18 )->get_status() );
+
+		$response = $this->add( $product, 5 );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfqr_cart_max', $response->get_data()['code'] );
+		$this->assertStringContainsString( '2', $response->get_data()['message'] );
+		$this->assertSame( 18, $this->cart()['items'][0]['quantity'] );
+	}
+
+	public function test_add_item_past_a_category_total_is_refused() {
+		$term    = $this->category( 'Boxes', array( TotalLimits::TERM_MAX => 10 ) );
+		$product = $this->product( array() );
+		wp_set_object_terms( $product->get_id(), array( $term ), 'product_cat' );
+		TotalLimits::flush();
+		$this->assertSame( 201, $this->add( $product, 8 )->get_status() );
+
+		$response = $this->add( $product, 5 );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfqr_category_max', $response->get_data()['code'] );
+		$this->assertSame( 8, $this->cart()['items'][0]['quantity'] );
+	}
+
+	public function test_update_item_lowering_a_line_is_accepted_with_a_cart_maximum() {
+		update_option( TotalLimits::MAX_OPTION, 20 );
+		TotalLimits::flush();
+		$product = $this->product( array() );
+		$this->add( $product, 20 );
+		$key = $this->cart()['items'][0]['key'];
+
+		$response = $this->post(
+			'/wc/store/v1/cart/update-item',
+			array(
+				'key'      => $key,
+				'quantity' => 15,
+			)
+		);
+		$this->assertSame( 200, $response->get_status(), wp_json_encode( $response->get_data() ) );
+		$this->assertSame( 15, $this->cart()['items'][0]['quantity'] );
+	}
+
+	public function test_a_cart_below_the_cart_minimum_is_listed_and_checkout_refuses() {
+		$product = $this->product( array() );
+		$this->add( $product, 8 );
+		update_option( TotalLimits::MIN_OPTION, 12 );
+		TotalLimits::flush();
+
+		$this->assertStringContainsString( '4', wp_json_encode( $this->cart()['errors'] ) );
+		$this->assertNotSame( array(), $this->cart()['errors'] );
+		$before   = $this->order_count();
+		$response = $this->checkout();
+		$this->assertGreaterThanOrEqual( 400, $response->get_status() );
+		$this->assertSame( $before, $this->order_count() );
+		$this->assertSame( 8, $this->cart()['items'][0]['quantity'] );
+	}
+
+	public function test_a_cart_below_a_category_minimum_is_listed_and_checkout_refuses() {
+		$term    = $this->category( 'Crates', array( TotalLimits::TERM_MIN => 6 ) );
+		$product = $this->product( array() );
+		wp_set_object_terms( $product->get_id(), array( $term ), 'product_cat' );
+		$this->add( $product, 4 );
+		TotalLimits::flush();
+
+		$this->assertStringContainsString( 'Crates', wp_json_encode( $this->cart()['errors'] ) );
+		$before = $this->order_count();
+		$this->assertGreaterThanOrEqual( 400, $this->checkout()->get_status() );
+		$this->assertSame( $before, $this->order_count() );
+		$this->assertSame( 4, $this->cart()['items'][0]['quantity'] );
 	}
 }
