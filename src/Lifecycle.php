@@ -20,9 +20,11 @@ final class Lifecycle {
 
 	private const POST_META = array( '_perfqr_min', '_perfqr_max', '_perfqr_step', '_perfqr_roles' );
 
-	private const TERM_META = array( 'perfqr_min', 'perfqr_max', 'perfqr_step', 'perfqr_roles', Rules\TotalLimits::TERM_MIN, Rules\TotalLimits::TERM_MAX );
+	// Literal names, not Rules\TotalLimits::TERM_MIN and the like: uninstall.php loads this file alone, with no
+	// autoloader, so a constant that names another class is a fatal error there. LifecycleTest guards it.
+	private const TERM_META = array( 'perfqr_min', 'perfqr_max', 'perfqr_step', 'perfqr_roles', 'perfqr_total_min', 'perfqr_total_max' );
 
-	private const OPTIONS = array( self::KEEP_DATA, Rules\TotalLimits::MIN_OPTION, Rules\TotalLimits::MAX_OPTION );
+	private const OPTIONS = array( self::KEEP_DATA, 'perfqr_cart_min', 'perfqr_cart_max' );
 
 	/**
 	 * Activation. Stores nothing, schedules nothing and makes no request. Nothing is per site, so network

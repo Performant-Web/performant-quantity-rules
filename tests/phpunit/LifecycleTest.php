@@ -28,6 +28,21 @@ class LifecycleTest extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	/**
+	 * Uninstall loads Lifecycle.php alone, with no autoloader (the plugin is not booted), so the class may not
+	 * name another class of ours in a constant. It did once (Rules\TotalLimits::TERM_MIN) and uninstall died.
+	 */
+	public function test_lifecycle_loads_and_its_constants_resolve_without_the_autoloader() {
+		$code = 'require "' . dirname( __DIR__, 2 ) . '/src/Lifecycle.php";'
+			. '$c = ( new ReflectionClass( "Performant\\\\QuantityRules\\\\Lifecycle" ) )->getConstants();'
+			. 'echo count( $c );';
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Runs a bare PHP, to prove no autoloader is needed.
+		exec( escapeshellarg( PHP_BINARY ) . ' -r ' . escapeshellarg( $code ) . ' 2>&1', $output, $status );
+
+		$this->assertSame( 0, $status, implode( "\n", $output ) );
+		$this->assertGreaterThan( 0, (int) end( $output ), implode( "\n", $output ) );
+	}
+
 	public function test_keep_data_box_is_in_the_general_products_section_only() {
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			$this->markTestSkipped( 'Needs WooCommerce.' );
