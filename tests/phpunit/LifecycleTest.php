@@ -78,6 +78,8 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( '4', get_term_meta( $ids['term'], 'perfqr_min', true ) );
 		$this->assertSame( '20', get_term_meta( $ids['term'], 'perfqr_max', true ) );
 		$this->assertSame( '4', get_term_meta( $ids['term'], 'perfqr_step', true ) );
+		$this->assertSame( 'customer', get_post_meta( $ids['product'], '_perfqr_roles', true )[0]['role'] );
+		$this->assertSame( 'guest', get_term_meta( $ids['term'], 'perfqr_roles', true )[0]['role'] );
 		$this->assertSame( 'yes', get_option( 'perfqr_keep_data' ) );
 	}
 
@@ -181,6 +183,15 @@ class LifecycleTest extends WP_UnitTestCase {
 		$product->update_meta_data( '_perfqr_min', '2' );
 		$product->update_meta_data( '_perfqr_max', '10' );
 		$product->update_meta_data( '_perfqr_step', '2' );
+		$product->update_meta_data(
+			'_perfqr_roles',
+			array(
+				array(
+					'role' => 'customer',
+					'min'  => 3,
+				),
+			)
+		);
 		$product->save();
 
 		$variation = new \WC_Product_Variation();
@@ -192,6 +203,16 @@ class LifecycleTest extends WP_UnitTestCase {
 		update_term_meta( $term, 'perfqr_min', 4 );
 		update_term_meta( $term, 'perfqr_max', 20 );
 		update_term_meta( $term, 'perfqr_step', 4 );
+		update_term_meta(
+			$term,
+			'perfqr_roles',
+			array(
+				array(
+					'role' => 'guest',
+					'min'  => 5,
+				),
+			)
+		);
 
 		$order = wc_create_order();
 

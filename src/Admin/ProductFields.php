@@ -14,7 +14,7 @@ use Performant\QuantityRules\Rules\Store;
  */
 final class ProductFields {
 
-	private const PRODUCT_ACTION   = 'perfqr_save_product_rules';
+	public const PRODUCT_ACTION    = 'perfqr_save_product_rules';
 	private const VARIATION_ACTION = 'perfqr_save_variation_rules';
 
 	/**

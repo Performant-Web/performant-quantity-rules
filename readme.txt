@@ -50,6 +50,10 @@ Yes. Call `perfqr_get_rules( $product )` with a product or variation object, or 
 
 == Changelog ==
 
+= 0.2.0 =
+* In development.
+* Rules for roles: a table on the product's General tab and on the category screens sets a minimum, maximum and multiple of for one role, or for guests. Unknown or repeated roles and bad values are refused with a message, and nothing in the table changes. Uninstall removes the rows with the other rules unless "Keep quantity rules" is ticked.
+
 = 0.1.0 =
 * In development.
 * Uninstall removes the quantity rules and the plugin's setting on every site, unless "Keep quantity rules when the plugin is deleted" is ticked in WooCommerce > Settings > Products. Products, categories and orders are never touched.

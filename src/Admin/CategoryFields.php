@@ -14,8 +14,8 @@ use Performant\QuantityRules\Rules\Store;
  */
 final class CategoryFields {
 
-	private const ACTION = 'perfqr_save_category_rules';
-	private const NONCE  = 'perfqr_category_nonce';
+	public const ACTION = 'perfqr_save_category_rules';
+	public const NONCE  = 'perfqr_category_nonce';
 
 	/**
 	 * Hook the fields, the saves and the error notice.
@@ -93,7 +93,7 @@ final class CategoryFields {
 	/**
 	 * Whether the request carries our valid nonce.
 	 */
-	private static function nonce_ok(): bool {
+	public static function nonce_ok(): bool {
 		if ( ! isset( $_POST[ self::NONCE ] ) || ! is_scalar( $_POST[ self::NONCE ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- This is the nonce check.
 			return false;
 		}
@@ -146,10 +146,20 @@ final class CategoryFields {
 		}
 		$parsed = Store::parse( self::submitted() );
 		if ( $parsed['errors'] ) {
-			set_transient( self::transient_key(), array_values( $parsed['errors'] ), MINUTE_IN_SECONDS );
+			self::add_errors( array_values( $parsed['errors'] ) );
 			return;
 		}
 		Store::save_term( $term_id, $parsed['values'] );
+	}
+
+	/**
+	 * Keep messages for the next category screen, after any already kept (Admin\RoleFields adds its own).
+	 *
+	 * @param string[] $messages The messages.
+	 */
+	public static function add_errors( array $messages ): void {
+		$kept = get_transient( self::transient_key() );
+		set_transient( self::transient_key(), array_merge( is_array( $kept ) ? $kept : array(), $messages ), MINUTE_IN_SECONDS );
 	}
 
 	/**
