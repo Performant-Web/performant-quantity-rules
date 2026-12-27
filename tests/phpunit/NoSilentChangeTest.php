@@ -273,4 +273,59 @@ class NoSilentChangeTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Box', wp_json_encode( $response->get_data() ) );
 		$this->assertSame( $before, $this->store_quantities() );
 	}
+
+	public function test_store_api_cart_maximum_refusal_keeps_quantities() {
+		update_option( TotalLimits::MAX_OPTION, 10 );
+		TotalLimits::flush();
+		$product = $this->product( array() );
+		$this->post(
+			'/wc/store/v1/cart/add-item',
+			array(
+				'id'       => $product->get_id(),
+				'quantity' => 8,
+			)
+		);
+		$before = $this->store_quantities();
+
+		$response = $this->post(
+			'/wc/store/v1/cart/add-item',
+			array(
+				'id'       => $product->get_id(),
+				'quantity' => 5,
+			)
+		);
+		delete_option( TotalLimits::MAX_OPTION );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfqr_cart_max', $response->get_data()['code'] );
+		$this->assertSame( $before, $this->store_quantities() );
+	}
+
+	public function test_store_api_checkout_below_the_cart_minimum_keeps_quantities() {
+		$product = $this->product( array() );
+		$this->post(
+			'/wc/store/v1/cart/add-item',
+			array(
+				'id'       => $product->get_id(),
+				'quantity' => 3,
+			)
+		);
+		$before = $this->store_quantities();
+		update_option( TotalLimits::MIN_OPTION, 12 );
+		TotalLimits::flush();
+
+		$cart     = $this->store_cart();
+		$response = $this->post(
+			'/wc/store/v1/checkout',
+			array(
+				'billing_address' => array( 'email' => 'a@example.com' ),
+				'payment_method'  => 'bacs',
+			)
+		);
+		delete_option( TotalLimits::MIN_OPTION );
+
+		$this->assertNotSame( array(), $cart['errors'] );
+		$this->assertGreaterThanOrEqual( 400, $response->get_status() );
+		$this->assertSame( $before, $this->store_quantities() );
+	}
 }

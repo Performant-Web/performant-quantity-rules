@@ -69,20 +69,23 @@ final class AddToCart {
 	/**
 	 * The text for adding this quantity past the cart maximum or a category's total maximum, or ''. The cart
 	 * first, then the categories by name. A minimum never refuses an add (F11, F12).
+	 * Null when allowed.
 	 *
 	 * @param \WC_Product $product    The product or variation.
 	 * @param int         $quantity   The quantity being added, or the line's new quantity.
 	 * @param string      $except_key A cart line to leave out (the line being updated).
+	 * @return array{code: string, text: string}|null
 	 */
-	public static function total_refusal( \WC_Product $product, int $quantity, string $except_key = '' ): string {
+	public static function total_refusal_detail( \WC_Product $product, int $quantity, string $except_key = '' ): ?array {
 		$room = TotalLimits::cart_room( $except_key );
 		if ( null !== $room && $quantity > $room ) {
-			return Messages::text(
-				'cart_max',
-				array(
-					'max'       => (int) TotalLimits::cart_limits()['max'],
-					'remaining' => $room,
-				)
+			$context = array(
+				'max'       => (int) TotalLimits::cart_limits()['max'],
+				'remaining' => $room,
+			);
+			return array(
+				'code' => 'cart_max',
+				'text' => Messages::text( 'cart_max', $context ),
 			);
 		}
 		$limiting = array();
@@ -98,17 +101,31 @@ final class AddToCart {
 			}
 		}
 		if ( ! $limiting ) {
-			return '';
+			return null;
 		}
 		usort( $limiting, static fn( $a, $b ) => strcmp( $a['name'], $b['name'] ) );
-		return Messages::text(
-			'category_max',
-			array(
-				'category'  => $limiting[0]['name'],
-				'max'       => $limiting[0]['max'],
-				'remaining' => $limiting[0]['remaining'],
-			)
+		return array(
+			'code' => 'category_max',
+			'text' => Messages::text(
+				'category_max',
+				array(
+					'category'  => $limiting[0]['name'],
+					'max'       => $limiting[0]['max'],
+					'remaining' => $limiting[0]['remaining'],
+				)
+			),
 		);
+	}
+
+	/**
+	 * Same as total_refusal_detail(), as the text only, or ''.
+	 *
+	 * @param \WC_Product $product    The product or variation.
+	 * @param int         $quantity   The quantity being added, or the line's new quantity.
+	 * @param string      $except_key A cart line to leave out (the line being updated).
+	 */
+	public static function total_refusal( \WC_Product $product, int $quantity, string $except_key = '' ): string {
+		return self::total_refusal_detail( $product, $quantity, $except_key )['text'] ?? '';
 	}
 
 	/**

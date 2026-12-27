@@ -72,6 +72,7 @@ final class StoreApiLimits {
 		if ( null === $request->get_param( 'quantity' ) || (int) $request->get_param( 'quantity' ) <= 0 ) {
 			return $response;
 		}
+		$except = '';
 		if ( 'update-item' === $match[1] ) {
 			$key  = (string) $request->get_param( 'key' );
 			$line = WC()->cart->get_cart()[ $key ] ?? array();
@@ -81,6 +82,7 @@ final class StoreApiLimits {
 			$product = $line['data'];
 			$others  = AddToCart::in_cart( (int) ( $line['product_id'] ?? 0 ), (int) ( $line['variation_id'] ?? 0 ), $key );
 			$total   = (int) $request->get_param( 'quantity' ) + $others;
+			$except  = $key;
 		} else {
 			$product = wc_get_product( (int) $request->get_param( 'id' ) );
 			if ( ! $product instanceof \WC_Product || $product->is_type( 'variable' ) ) {
@@ -90,7 +92,16 @@ final class StoreApiLimits {
 			$others = AddToCart::in_cart( $parent > 0 ? $parent : $product->get_id(), $parent > 0 ? $product->get_id() : 0 );
 			$total  = (int) $request->get_param( 'quantity' ) + $others;
 		}
-		return $product instanceof \WC_Product ? ( self::error( $product, $total, $others ) ?? $response ) : $response;
+		if ( ! $product instanceof \WC_Product ) {
+			return $response;
+		}
+		// The product's own rule first, then the cart and category maximums; a minimum never refuses (F11, F12).
+		$error = self::error( $product, $total, $others );
+		if ( null === $error ) {
+			$detail = AddToCart::total_refusal_detail( $product, (int) $request->get_param( 'quantity' ), $except );
+			$error  = null === $detail ? null : new \WP_Error( 'perfqr_' . $detail['code'], $detail['text'], array( 'status' => 400 ) );
+		}
+		return $error ?? $response;
 	}
 
 	/**
