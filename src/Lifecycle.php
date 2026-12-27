@@ -20,7 +20,7 @@ final class Lifecycle {
 
 	private const POST_META = array( '_perfqr_min', '_perfqr_max', '_perfqr_step', '_perfqr_roles' );
 
-	private const TERM_META = array( 'perfqr_min', 'perfqr_max', 'perfqr_step', 'perfqr_roles' );
+	private const TERM_META = array( 'perfqr_min', 'perfqr_max', 'perfqr_step', 'perfqr_roles', Rules\TotalLimits::TERM_MIN, Rules\TotalLimits::TERM_MAX );
 
 	private const OPTIONS = array( self::KEEP_DATA, Rules\TotalLimits::MIN_OPTION, Rules\TotalLimits::MAX_OPTION );
 

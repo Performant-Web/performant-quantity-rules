@@ -1,6 +1,7 @@
 <?php
 /**
- * The cart minimum and maximum fields in WooCommerce > Settings > Products > General (SPEC §9 component 18, F11).
+ * The cart minimum and maximum fields in WooCommerce > Settings > Products > General (F11), and the category total
+ * minimum and maximum on the product category screens (F12). SPEC §9 component 18.
  *
  * @package Performant\QuantityRules
  */
@@ -26,6 +27,131 @@ final class TotalFields {
 		add_filter( 'woocommerce_get_settings_products', array( self::class, 'settings' ), 11, 2 );
 		add_filter( 'woocommerce_admin_settings_sanitize_option_' . TotalLimits::MIN_OPTION, array( self::class, 'sanitize_min' ), 10, 3 );
 		add_filter( 'woocommerce_admin_settings_sanitize_option_' . TotalLimits::MAX_OPTION, array( self::class, 'sanitize_max' ), 10, 3 );
+		// After CategoryFields (10), so the totals sit below the three per-line fields and behind its nonce.
+		add_action( 'product_cat_add_form_fields', array( self::class, 'render_category_add' ), 11 );
+		add_action( 'product_cat_edit_form_fields', array( self::class, 'render_category_edit' ), 11 );
+		add_filter( 'pre_insert_term', array( self::class, 'check_new_category' ), 11, 2 );
+		add_action( 'created_product_cat', array( self::class, 'save_category' ) );
+		add_action( 'edited_product_cat', array( self::class, 'save_category' ) );
+	}
+
+	/**
+	 * The two total fields on the category add form.
+	 */
+	public static function render_category_add(): void {
+		foreach ( self::category_labels() as $key => $label ) {
+			echo '<div class="form-field"><label for="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label>';
+			self::category_input( $key, '' );
+			echo '<p>' . esc_html( self::category_description() ) . '</p></div>';
+		}
+	}
+
+	/**
+	 * The two total fields on the category edit screen, with the stored values.
+	 *
+	 * @param \WP_Term $term The category being edited.
+	 */
+	public static function render_category_edit( $term ): void {
+		foreach ( self::category_labels() as $key => $label ) {
+			echo '<tr class="form-field"><th scope="row"><label for="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td>';
+			self::category_input( $key, (string) get_term_meta( (int) $term->term_id, $key, true ) );
+			echo '<p class="description">' . esc_html( self::category_description() ) . '</p></td></tr>';
+		}
+	}
+
+	/**
+	 * Refuse a new category whose totals are bad, so WordPress shows the message on the add form.
+	 *
+	 * @param mixed  $term     The term name, or an error from an earlier filter.
+	 * @param string $taxonomy The taxonomy.
+	 * @return mixed
+	 */
+	public static function check_new_category( $term, $taxonomy ) {
+		if ( 'product_cat' !== $taxonomy || is_wp_error( $term ) || ! CategoryFields::nonce_ok() ) {
+			return $term;
+		}
+		$parsed = self::parse_category();
+		return is_string( $parsed ) ? new \WP_Error( 'perfqr_invalid_total', $parsed ) : $term;
+	}
+
+	/**
+	 * Save a category's totals. A bad value, or a minimum above the maximum, writes neither; blank deletes the key.
+	 *
+	 * @param int $term_id The category id.
+	 */
+	public static function save_category( $term_id ): void {
+		$term_id = (int) $term_id;
+		if ( $term_id < 1 || ! CategoryFields::nonce_ok() ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_product_terms' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's capability.
+			return;
+		}
+		$parsed = self::parse_category();
+		if ( is_string( $parsed ) ) {
+			CategoryFields::add_errors( array( $parsed ) );
+			return;
+		}
+		foreach ( $parsed as $key => $value ) {
+			if ( null === $value ) {
+				delete_term_meta( $term_id, $key );
+			} else {
+				update_term_meta( $term_id, $key, (string) $value );
+			}
+		}
+	}
+
+	/**
+	 * The posted totals by meta key, or the message saying why they are refused. Call only after the nonce check.
+	 *
+	 * @return array<string, int|null>|string
+	 */
+	private static function parse_category() {
+		$values = array();
+		foreach ( self::category_labels() as $key => $label ) {
+			$raw   = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The caller checked CategoryFields' nonce.
+			$value = self::parse( 'min', $raw );
+			if ( false === $value ) {
+				/* translators: %s: the field's label. */
+				return sprintf( __( '%s must be a whole number from 1 to 999,999,999, or blank.', 'performant-quantity-rules-for-woocommerce' ), $label );
+			}
+			$values[ $key ] = $value;
+		}
+		$min = $values[ TotalLimits::TERM_MIN ];
+		$max = $values[ TotalLimits::TERM_MAX ];
+		if ( null !== $min && null !== $max && $min > $max ) {
+			return __( 'Total minimum is higher than the total maximum.', 'performant-quantity-rules-for-woocommerce' );
+		}
+		return $values;
+	}
+
+	/**
+	 * The category total labels, keyed by term meta key.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function category_labels(): array {
+		return array(
+			TotalLimits::TERM_MIN => __( 'Total minimum', 'performant-quantity-rules-for-woocommerce' ),
+			TotalLimits::TERM_MAX => __( 'Total maximum', 'performant-quantity-rules-for-woocommerce' ),
+		);
+	}
+
+	/**
+	 * The help text under each category total field.
+	 */
+	private static function category_description(): string {
+		return __( 'The quantity of all products in this category and its subcategories together, in one cart. Leave blank for no limit.', 'performant-quantity-rules-for-woocommerce' );
+	}
+
+	/**
+	 * One number input; the field's name is its meta key.
+	 *
+	 * @param string $key   The meta key.
+	 * @param string $value Its stored value.
+	 */
+	private static function category_input( string $key, string $value ): void {
+		printf( '<input type="number" min="1" step="1" id="%1$s" name="%1$s" value="%2$s" />', esc_attr( $key ), esc_attr( $value ) );
 	}
 
 	/**

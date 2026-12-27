@@ -28,7 +28,7 @@ The quantity is refused and a message names the product, the rule and what to ch
 
 When stock is lower than the rule, the last units can still be bought, and the product page says "Only 4 left" ("Only 1 left" for the last one).
 
-The messages are translatable. Developers can change any of them with the `perfqr_message` filter, which receives the text, its code (`minimum`, `maximum`, `maximum_in_cart`, `step` or `only_left`) and its context (the product and the numbers).
+The messages are translatable. Developers can change any of them with the `perfqr_message` filter, which receives the text, its code (`minimum`, `maximum`, `maximum_in_cart`, `step`, `only_left`, `cart_max`, `cart_min`, `category_max` or `category_min`) and its context (the product and the numbers).
 
 = Do the rules work with the Cart and Checkout blocks? =
 
@@ -52,6 +52,7 @@ Yes. Call `perfqr_get_rules( $product )` with a product or variation object, or 
 
 = 0.2.0 =
 * In development.
+* Category total minimum and maximum: two fields, "Total minimum" and "Total maximum", on the product category screens. They count every product in the category and its subcategories together in one cart; a product in several categories counts toward each. A zero, a negative number, text, a decimal, or a minimum above the maximum is refused with a message and neither value changes; blank means no limit. The cart and checkout use them in a later step. Uninstall removes them unless "Keep quantity rules" is ticked.
 * Cart minimum and maximum quantity: two fields in WooCommerce > Settings > Products, under "Quantity rules". A zero, a negative number, text, a decimal, or a minimum above the maximum is refused with a message and the old value stays; blank means no limit. The cart and checkout use them in a later step. Uninstall removes them unless "Keep quantity rules" is ticked.
 * Rules for roles: a table on the product's General tab and on the category screens sets a minimum, maximum and multiple of for one role, or for guests. Unknown or repeated roles and bad values are refused with a message, and nothing in the table changes. Uninstall removes the rows with the other rules unless "Keep quantity rules" is ticked.
 
