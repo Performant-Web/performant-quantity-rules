@@ -18,9 +18,12 @@ final class Messages {
 	/**
 	 * The text for a code.
 	 *
-	 * @param string               $code    minimum, maximum, maximum_in_cart, step, only_left, cart_max or cart_min.
+	 * @param string               $code    minimum, maximum, maximum_in_cart, step, only_left, cart_max, cart_min,
+	 *                                      category_max or category_min.
 	 * @param array<string, mixed> $context product (\WC_Product) and the integers the code needs; the cart codes
-	 *                                      need no product: cart_max takes max and remaining, cart_min min and missing.
+	 *                                      need no product: cart_max takes max and remaining, cart_min min and missing;
+	 *                                      category_max takes category (its name), max and remaining, category_min
+	 *                                      category and missing.
 	 * @return string Plain text, or '' for an unknown code.
 	 */
 	public static function text( string $code, array $context ): string {
@@ -109,6 +112,11 @@ final class Messages {
 			case 'cart_min':
 				/* translators: 1: the cart minimum quantity, 2: how many more items are needed. */
 				return sprintf( _n( 'Your cart needs at least %1$s item; add %2$s more.', 'Your cart needs at least %1$s items; add %2$s more.', (int) ( $context['min'] ?? 0 ), 'performant-quantity-rules-for-woocommerce' ), self::number( $context, 'min' ), self::number( $context, 'missing' ) );
+			case 'category_max':
+				return self::category_max( $context );
+			case 'category_min':
+				/* translators: 1: how many more items are needed, 2: the category name. */
+				return sprintf( _n( 'Add %1$s more from %2$s.', 'Add %1$s more from %2$s.', (int) ( $context['missing'] ?? 0 ), 'performant-quantity-rules-for-woocommerce' ), self::number( $context, 'missing' ), self::category( $context ) );
 			case 'only_left':
 				$count = (int) ( $context['count'] ?? 0 );
 				/* translators: %s: units left in stock. */
@@ -147,6 +155,31 @@ final class Messages {
 		}
 		/* translators: 1: the cart maximum quantity, 2: how many more items may be added. */
 		return sprintf( _n( 'Your cart can hold %1$s item; you can add %2$s more.', 'Your cart can hold %1$s items; you can add %2$s more.', $max, 'performant-quantity-rules-for-woocommerce' ), self::number( $context, 'max' ), self::number( $context, 'remaining' ) );
+	}
+
+	/**
+	 * A category's total maximum (F12): how many more items from it fit, or that it is full.
+	 *
+	 * @param array<string, mixed> $context category, max, remaining.
+	 */
+	private static function category_max( array $context ): string {
+		$max  = (int) ( $context['max'] ?? 0 );
+		$name = self::category( $context );
+		if ( (int) ( $context['remaining'] ?? 0 ) <= 0 ) {
+			/* translators: 1: the category name, 2: the category's total maximum quantity. */
+			return sprintf( _n( '%1$s can hold %2$s item in your cart and is full.', '%1$s can hold %2$s items in your cart and is full.', $max, 'performant-quantity-rules-for-woocommerce' ), $name, self::number( $context, 'max' ) );
+		}
+		/* translators: 1: the category name, 2: the category's total maximum quantity, 3: how many more items may be added. */
+		return sprintf( _n( '%1$s can hold %2$s item in your cart; you can add %3$s more.', '%1$s can hold %2$s items in your cart; you can add %3$s more.', $max, 'performant-quantity-rules-for-woocommerce' ), $name, self::number( $context, 'max' ), self::number( $context, 'remaining' ) );
+	}
+
+	/**
+	 * The category's name from the context, as plain text.
+	 *
+	 * @param array<string, mixed> $context Holds category.
+	 */
+	private static function category( array $context ): string {
+		return wp_strip_all_tags( is_scalar( $context['category'] ?? null ) ? (string) $context['category'] : '' );
 	}
 
 	/**

@@ -40,6 +40,7 @@ final class Plugin {
 		require_once __DIR__ . '/functions.php';
 
 		Rules\Resolver::register();
+		Rules\TotalLimits::register();
 		Storefront\InputArgs::register();
 		Storefront\AddToCart::register();
 		Storefront\CartCheck::register();

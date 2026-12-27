@@ -259,6 +259,61 @@ class MessagesTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * The category_max text.
+	 *
+	 * @param string $name      The category name.
+	 * @param int    $max       The total maximum.
+	 * @param int    $remaining How many more fit.
+	 */
+	private function category_max( string $name, int $max, int $remaining ): string {
+		$context              = array( 'category' => $name );
+		$context['max']       = $max;
+		$context['remaining'] = $remaining;
+		return Messages::text( 'category_max', $context );
+	}
+
+	/**
+	 * The category_min text.
+	 *
+	 * @param string $name    The category name.
+	 * @param int    $missing How many more are needed.
+	 */
+	private function category_min( string $name, int $missing ): string {
+		$context            = array( 'category' => $name );
+		$context['missing'] = $missing;
+		return Messages::text( 'category_min', $context );
+	}
+
+	public function test_category_max_names_the_category_and_how_many_more_fit() {
+		$this->assertSame( 'Screws can hold 10 items in your cart; you can add 4 more.', $this->category_max( 'Screws', 10, 4 ) );
+		$this->assertSame( 'Screws can hold 1 item in your cart; you can add 1 more.', $this->category_max( 'Screws', 1, 1 ) );
+	}
+
+	public function test_category_max_with_no_room_says_the_category_is_full() {
+		$this->assertSame( 'Screws can hold 10 items in your cart and is full.', $this->category_max( 'Screws', 10, 0 ) );
+		$this->assertSame( 'Screws can hold 1 item in your cart and is full.', $this->category_max( 'Screws', 1, 0 ) );
+	}
+
+	public function test_category_min_says_how_many_more_from_the_category() {
+		$this->assertSame( 'Add 4 more from Screws.', $this->category_min( 'Screws', 4 ) );
+		$this->assertSame( 'Add 1 more from Screws.', $this->category_min( 'Screws', 1 ) );
+		$this->assertSame( 'Add 1 more from Nuts.', $this->category_min( '<b>Nuts</b>', 1 ) );
+	}
+
+	public function test_the_category_texts_pass_through_the_filter_with_their_codes() {
+		$codes  = array();
+		$filter = function ( $text, $code ) use ( &$codes ) {
+			$codes[] = $code;
+			return $text;
+		};
+		add_filter( 'perfqr_message', $filter, 10, 2 );
+		$this->category_max( 'Screws', 10, 4 );
+		$this->category_min( 'Screws', 4 );
+		remove_filter( 'perfqr_message', $filter, 10 );
+		$this->assertSame( array( 'category_max', 'category_min' ), $codes );
+	}
+
 	public function test_the_cart_texts_pass_through_the_filter_with_their_codes() {
 		$codes    = array();
 		$callback = function ( $text, $code ) use ( &$codes ) {

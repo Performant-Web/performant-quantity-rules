@@ -82,6 +82,8 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( '4', get_term_meta( $ids['term'], 'perfqr_min', true ) );
 		$this->assertSame( '20', get_term_meta( $ids['term'], 'perfqr_max', true ) );
 		$this->assertSame( '4', get_term_meta( $ids['term'], 'perfqr_step', true ) );
+		$this->assertSame( '6', get_term_meta( $ids['term'], 'perfqr_total_min', true ) );
+		$this->assertSame( '30', get_term_meta( $ids['term'], 'perfqr_total_max', true ) );
 		$this->assertSame( 'customer', get_post_meta( $ids['product'], '_perfqr_roles', true )[0]['role'] );
 		$this->assertSame( 'guest', get_term_meta( $ids['term'], 'perfqr_roles', true )[0]['role'] );
 		$this->assertSame( 'yes', get_option( 'perfqr_keep_data' ) );
@@ -209,6 +211,8 @@ class LifecycleTest extends WP_UnitTestCase {
 		update_term_meta( $term, 'perfqr_min', 4 );
 		update_term_meta( $term, 'perfqr_max', 20 );
 		update_term_meta( $term, 'perfqr_step', 4 );
+		update_term_meta( $term, 'perfqr_total_min', 6 );
+		update_term_meta( $term, 'perfqr_total_max', 30 );
 		update_term_meta(
 			$term,
 			'perfqr_roles',
