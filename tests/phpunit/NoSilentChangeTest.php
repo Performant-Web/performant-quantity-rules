@@ -9,6 +9,7 @@ namespace Performant\QuantityRules\Tests;
 
 use Performant\QuantityRules\Blocks\StoreApiLimits;
 use Performant\QuantityRules\Rules\Resolver;
+use Performant\QuantityRules\Rules\TotalLimits;
 use Performant\QuantityRules\Storefront\AddToCart;
 use Performant\QuantityRules\Storefront\CartCheck;
 use WP_REST_Request;
@@ -39,6 +40,11 @@ class NoSilentChangeTest extends WP_UnitTestCase {
 			StoreApiLimits::register();
 		}
 		rest_get_server();
+	}
+
+	public function tear_down() {
+		TotalLimits::flush();
+		parent::tear_down();
 	}
 
 	private function product( array $meta ): \WC_Product_Simple {
@@ -136,6 +142,29 @@ class NoSilentChangeTest extends WP_UnitTestCase {
 
 		$this->assertSame( $before, $this->snapshot() );
 		$this->assertNotSame( '', $this->error_notices() );
+	}
+
+	public function test_cart_and_category_total_refusals_and_flags_keep_quantities() {
+		update_option( 'perfqr_cart_max', '5' );
+		update_option( 'perfqr_cart_min', '50' );
+		TotalLimits::flush();
+		$cat = self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		update_term_meta( $cat, 'perfqr_total_max', '3' );
+		update_term_meta( $cat, 'perfqr_total_min', '9' );
+		$product = $this->product( array() );
+		$product->set_category_ids( array( $cat ) );
+		$product->save();
+		$product = wc_get_product( $product->get_id() );
+		WC()->cart->add_to_cart( $product->get_id(), 2 );
+		TotalLimits::flush();
+		$before = $this->snapshot();
+
+		$this->assertFalse( AddToCart::validate( true, $product->get_id(), 2 ) );
+		$this->assertFalse( AddToCart::validate( true, $this->product( array() )->get_id(), 4 ) );
+		wc_clear_notices();
+		CartCheck::check_cart();
+		$this->assertNotSame( '', $this->error_notices() );
+		$this->assertSame( $before, $this->snapshot() );
 	}
 
 	public function test_check_cart_items_after_a_rule_change_keeps_quantities() {

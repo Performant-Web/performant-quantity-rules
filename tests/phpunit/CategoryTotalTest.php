@@ -11,6 +11,8 @@ use Performant\QuantityRules\Admin\CategoryFields;
 use Performant\QuantityRules\Admin\TotalFields;
 use Performant\QuantityRules\Rules\Resolver;
 use Performant\QuantityRules\Rules\TotalLimits;
+use Performant\QuantityRules\Storefront\AddToCart;
+use Performant\QuantityRules\Storefront\CartCheck;
 use WP_UnitTestCase;
 
 /**
@@ -255,5 +257,45 @@ class CategoryTotalTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $wpdb->num_queries );
 		$this->assertCount( 5, $totals );
 		$this->assertSame( 4, $totals[ $categories[0] ]['quantity'] );
+	}
+
+	private function notices(): string {
+		return wp_strip_all_tags( implode( ' ', wp_list_pluck( wc_get_notices( 'error' ), 'notice' ) ) );
+	}
+
+	public function test_adding_past_a_category_maximum_names_the_category() {
+		$cat = $this->category( null, 10 );
+		$a   = $this->product( array( $cat ) );
+		$b   = $this->product( array( $cat ) );
+		$this->add( $a, 6 );
+		wc_clear_notices();
+
+		$this->assertFalse( AddToCart::validate( true, $b->get_id(), 5 ) );
+		$this->assertStringContainsString( 'you can add 4 more', $this->notices() );
+		$this->assertStringContainsString( get_term( $cat )->name, $this->notices() );
+		$this->assertSame( 6, WC()->cart->get_cart_contents_count() );
+		$this->assertTrue( AddToCart::validate( true, $b->get_id(), 4 ) );
+	}
+
+	public function test_a_product_in_two_categories_is_checked_against_both() {
+		$one = $this->category( null, 10 );
+		$two = $this->category( null, 3 );
+		$a   = $this->product( array( $one ) );
+		$b   = $this->product( array( $one, $two ) );
+		$this->add( $a, 1 );
+		wc_clear_notices();
+		$this->assertFalse( AddToCart::validate( true, $b->get_id(), 4 ) );
+		$this->assertStringContainsString( get_term( $two )->name, $this->notices() );
+		$this->assertTrue( AddToCart::validate( true, $b->get_id(), 3 ) );
+	}
+
+	public function test_a_category_below_its_minimum_is_flagged_and_blocks_checkout() {
+		$cat = $this->category( 10, null );
+		$this->add( $this->product( array( $cat ) ), 6 );
+		wc_clear_notices();
+		CartCheck::check_cart();
+		$this->assertSame( 'Add 4 more from ' . get_term( $cat )->name . '.', $this->notices() );
+		$this->assertSame( 6, WC()->cart->get_cart_contents_count() );
+		$this->assertTrue( AddToCart::validate( true, $this->product( array( $cat ) )->get_id(), 1 ) );
 	}
 }
