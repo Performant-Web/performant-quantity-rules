@@ -2,7 +2,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { labUp, labDown, useTheme, type LabUrls } from './utils/lab';
 
 // Storefront\AddToCart main flow (F4, F7): a refused quantity shows its notice and adds nothing.
-for ( const theme of [ 'classic', 'replaces-input' ] as const ) {
+for ( const theme of [ 'block', 'classic', 'replaces-input' ] as const ) {
 	test.describe( `Add to cart (${ theme } theme)`, () => {
 		let lab: LabUrls;
 		test.beforeAll( () => {
@@ -27,11 +27,13 @@ for ( const theme of [ 'classic', 'replaces-input' ] as const ) {
 			await expect( page.getByText( /cart is currently empty/i ) ).toBeVisible();
 		} );
 
-		test( 'AJAX add to cart on the shop page lands on the product page with the message', async ( { page } ) => {
+		test( 'AJAX add to cart on the shop page shows the message', async ( { page } ) => {
 			await page.goto( '/shop/' );
-			const button = page.locator( 'a.add_to_cart_button[data-product_sku="qrlab-04"]' );
+			const button = page.locator( '.add_to_cart_button[data-product_sku="qrlab-04"]' );
 			await button.click();
-			await expect( page ).toHaveURL( /lab-min-6-backorders/ );
+			// A block theme's Product Button adds through the Store API and shows the notice on the shop page itself;
+			// a classic theme's AJAX button goes to the product page, which prints it.
+			await expect( page ).toHaveURL( theme === 'block' ? /\/shop\/?$/ : /lab-min-6-backorders/ );
 			await expect( page.locator( '.woocommerce-error, .wc-block-components-notice-banner' ).first() ).toContainText( 'minimum of 6' );
 		} );
 	} );
