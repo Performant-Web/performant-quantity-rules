@@ -330,7 +330,7 @@ Edge cases to test: a variable product with the rule only on one variation; a pr
 
 - **External requests:** none. No telemetry.
 - **Personal data:** none stored. Cart quantities stay in WooCommerce's own session. No exporter or eraser is needed.
-- **Security:** fields saved only with a nonce and `edit_products` (or `manage_product_terms` for categories); values cast to whole numbers; messages escaped on output; the cart check runs before WooCommerce touches the cart.
+- **Security:** fields saved only with a nonce and `edit_product` for a product or variation (`manage_product_terms` for categories); values cast to whole numbers; messages escaped on output; the cart check runs before WooCommerce touches the cart.
 - **v0.2:** the user's roles are read when a rule is worked out and are not stored, logged or sent. The role rows hold role names only. Cart limits and totals are computed from the cart in the request; nothing new is kept for a shopper. Settings save only with a nonce and the capability named in F11 to F13; role names are checked against the site's registered roles.
 
 ## 14. Install, upgrade, deactivate, uninstall
