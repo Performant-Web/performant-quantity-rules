@@ -196,6 +196,80 @@ class LifecycleTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WooCommerce's checkbox saves 'yes' only for a posted '1' or 'yes'; anything else is stored as 'no'.
+	 *
+	 * @return array<int, array{0: mixed, 1: string}>
+	 */
+	public static function posted_keep_data(): array {
+		return array(
+			'1 is yes'      => array( '1', 'yes' ),
+			'yes is yes'    => array( 'yes', 'yes' ),
+			'on is no'      => array( 'on', 'no' ),
+			'YES is no'     => array( 'YES', 'no' ),
+			'array is no'   => array( array( 'yes' ), 'no' ),
+			'nothing is no' => array( null, 'no' ),
+		);
+	}
+
+	/**
+	 * Keep data is stored as yes or no only.
+	 *
+	 * @dataProvider posted_keep_data
+	 *
+	 * @param mixed  $posted The posted value.
+	 * @param string $stored What the option holds afterwards.
+	 */
+	public function test_keep_data_stores_only_yes_or_no( $posted, string $stored ) {
+		$box = array_values(
+			array_filter( Lifecycle::settings( array(), '' ), static fn( $s ) => 'perfqr_keep_data' === ( $s['id'] ?? '' ) )
+		);
+		// An unticked box is absent from the post, but the post is not empty (WooCommerce skips an empty one).
+		$data = null === $posted ? array( 'perfqr_other' => '1' ) : array( 'perfqr_keep_data' => $posted );
+
+		\WC_Admin_Settings::save_fields( $box, $data );
+
+		$this->assertSame( $stored, get_option( 'perfqr_keep_data' ) );
+	}
+
+	/**
+	 * Uninstall deletes unless the stored value is exactly 'yes'.
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function values_that_are_not_yes(): array {
+		return array(
+			'1'     => array( '1' ),
+			'on'    => array( 'on' ),
+			'YES'   => array( 'YES' ),
+			'true'  => array( true ),
+			'array' => array( array( 'yes' ) ),
+			'no'    => array( 'no' ),
+			'empty' => array( '' ),
+		);
+	}
+
+	/**
+	 * Each value that is not the string yes leaves the rules in place when Keep data is read.
+	 *
+	 * @dataProvider values_that_are_not_yes
+	 *
+	 * @param mixed $stored The value of the option.
+	 */
+	public function test_uninstall_reads_no_value_other_than_yes_as_keep( $stored ) {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce.' );
+		}
+		$ids = $this->store_rules();
+		update_option( 'perfqr_keep_data', $stored, false );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( array(), $this->leftover_meta() );
+		$this->assertSame( array(), $this->perfqr_option_names() );
+		$this->assertInstanceOf( \WP_Post::class, get_post( $ids['product'] ) );
+	}
+
+	/**
 	 * A product, a variation and a category with rule meta, and an order.
 	 *
 	 * @return array{product: int, variation: int, term: int, order: int}
