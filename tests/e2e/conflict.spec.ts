@@ -13,9 +13,14 @@ import { clearDebugLog, ourLogLines, readDebugLog, testsCli } from './utils/debu
  * The factory's research/PRODUCTION_PROFILE.md was not readable when this was written; adding its plugins is
  * a separate issue. A plugin that fails to install fails its test: no skip.
  *
- * Each test installs the latest version with WP-CLI, activates it next to ours, runs the main flow (add 4 of a
- * minimum of 6: refused; add 6: accepted) and expects no PHP fatal in debug.log, no console error from our
- * files, and the cart to hold 6, not a quantity changed twice.
+ * Each test activates the plugin next to ours, runs the main flow (add 4 of a minimum of 6: refused; add 6:
+ * accepted) and expects no PHP fatal in debug.log, no console error from our files, and the cart to hold 6,
+ * not a quantity changed twice.
+ *
+ * The plugin is used as installed when the site already has it (the dev image ships Elementor and WP Super
+ * Cache for a sandbox with no internet). Otherwise the latest version is installed with WP-CLI and deleted
+ * after. A failed install still fails the test, no skip. Each group records which path it took as a
+ * `conflict-source` annotation, so the report names it.
  */
 const CONFLICT_SET = [
 	{ name: 'Elementor', slug: 'elementor' },
@@ -26,19 +31,25 @@ for ( const plugin of CONFLICT_SET ) {
 	for ( const theme of [ 'classic', 'block' ] as const ) {
 		test.describe( `Conflict: ${ plugin.name } (${ theme } theme)`, () => {
 			let lab: LabUrls;
-			let installedHere = false;
+			let needsInstall = false;
 			test.beforeAll( () => {
 				lab = labUp( { cart: 'classic' } );
 				useTheme( theme );
-				// Already installed (a sandbox with no internet gets it from the dev tools): use it as it is.
-				installedHere = testsCli( `wp plugin is-installed ${ plugin.slug } && echo no || echo yes` ).trim() === 'yes';
-				if ( installedHere ) {
+				// Missing from the site: install the latest version (this spec deletes it afterwards).
+				needsInstall = testsCli( `wp plugin is-installed ${ plugin.slug } && echo no || echo yes` ).trim() === 'yes';
+				if ( needsInstall ) {
 					testsCli( `wp plugin install ${ plugin.slug }` );
 				}
 				testsCli( `wp plugin activate ${ plugin.slug }` );
+				const version = testsCli( `wp plugin get ${ plugin.slug } --field=version` ).trim();
+				const source = needsInstall ? 'installed from wordpress.org' : 'pre-installed';
+				const description = `${ plugin.slug } ${ version } (${ source })`;
+				test.info().annotations.push( { type: 'conflict-source', description } );
+				// Annotations show in the HTML report only; the console line is what the CI log shows.
+				console.log( `conflict-source: ${ description }` );
 			} );
 			test.afterAll( () => {
-				testsCli( `wp plugin deactivate ${ plugin.slug }; ${ installedHere ? `wp plugin delete ${ plugin.slug }; ` : '' }true` );
+				testsCli( `wp plugin deactivate ${ plugin.slug }; ${ needsInstall ? `wp plugin delete ${ plugin.slug }; ` : '' }true` );
 				labDown();
 			} );
 
