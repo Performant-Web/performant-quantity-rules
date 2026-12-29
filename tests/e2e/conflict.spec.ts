@@ -17,9 +17,8 @@ import { clearDebugLog, ourLogLines, readDebugLog, testsCli } from './utils/debu
  * accepted) and expects no PHP fatal in debug.log, no console error from our files, and the cart to hold 6,
  * not a quantity changed twice.
  *
- * The plugin is used as installed when the site already has it (the dev image ships Elementor and WP Super
- * Cache for a sandbox with no internet). Otherwise the latest version is installed with WP-CLI and deleted
- * after. A failed install still fails the test, no skip. Each group records which path it took as a
+ * The plugin is used as installed when the site already has it. Otherwise the latest version is installed
+ * with WP-CLI and deleted after. A failed install still fails the test, no skip. Each group records which path it took as a
  * `conflict-source` annotation, so the report names it.
  */
 const CONFLICT_SET = [
