@@ -182,25 +182,25 @@ What v0.1 does, all of it free.
     - [ ] Given Quantity Calculator is active, then its "sold in multiples of" defaults to this step for products that have one (tested in the calculator's repo).
 
 11. **F11 Limit the whole cart (v0.2).** A minimum and a maximum for the total quantity of all lines in the cart, set in WooCommerce → Settings → Products → General, under "Quantity rules" (the same block as §14). Blank means no limit.
-    - [ ] Given a cart maximum of 20 and a cart holding 18, when the shopper adds 5, then the add is refused with "Your cart can hold 20 items; you can add 2 more." and the cart is unchanged (also by AJAX and the Store API).
-    - [ ] Given a cart minimum of 12 and a cart holding 8, when the shopper opens the cart or checkout, then the cart shows "Your cart needs at least 12 items; add 4 more." and checkout is blocked. Adding to the cart is never refused because of the minimum, and no quantity is changed (Must never 2).
-    - [ ] Given a cart minimum and every item in the cart is already at the stock available, then the minimum still applies, because the shopper can add other products; the message says how many more are needed (§15 item 6).
+    - [x] Given a cart maximum of 20 and a cart holding 18, when the shopper adds 5, then the add is refused with "Your cart can hold 20 items; you can add 2 more." and the cart is unchanged (also by AJAX and the Store API).
+    - [x] Given a cart minimum of 12 and a cart holding 8, when the shopper opens the cart or checkout, then the cart shows "Your cart needs at least 12 items; add 4 more." and checkout is blocked. Adding to the cart is never refused because of the minimum, and no quantity is changed (Must never 2).
+    - [x] Given a cart minimum and every item in the cart is already at the stock available, then the minimum still applies, because the shopper can add other products; the message says how many more are needed (§15 item 6).
     - **Empty:** no cart limit set, then nothing changes and no query is made. An empty cart is not flagged by the minimum.
     - **Error:** a minimum higher than the maximum, a zero, a negative number, text or a decimal is rejected on save with a message, and the old value stays.
     - **Permission:** the fields save only with a nonce and `manage_woocommerce`; without it nothing is saved.
 12. **F12 Limit a category's total (v0.2).** The category screen gets two more fields: "Total minimum" and "Total maximum", the quantity across all products of that category (and its child categories) in the cart. F3's per-line fields are unchanged.
-    - [ ] Given a category total maximum of 10 with 6 in the cart from product A, when the shopper adds 5 of product B in that category, then the add is refused with a message naming the category and "you can add 4 more", and the cart is unchanged.
-    - [ ] Given a category total minimum of 10 with 6 in the cart, when the shopper opens the cart or checkout, then the line group is flagged, "Add 4 more from <Category>.", checkout is blocked and no quantity is changed. The add to cart is not refused for the minimum.
-    - [ ] Given a product in two categories that each have a total, then it counts toward both; both are checked.
-    - [ ] Given a child category with no total, then it counts toward its nearest ancestor's total (as in F3).
+    - [x] Given a category total maximum of 10 with 6 in the cart from product A, when the shopper adds 5 of product B in that category, then the add is refused with a message naming the category and "you can add 4 more", and the cart is unchanged.
+    - [x] Given a category total minimum of 10 with 6 in the cart, when the shopper opens the cart or checkout, then the line group is flagged, "Add 4 more from <Category>.", checkout is blocked and no quantity is changed. The add to cart is not refused for the minimum.
+    - [x] Given a product in two categories that each have a total, then it counts toward both; both are checked.
+    - [x] Given a child category with no total, then it counts toward its nearest ancestor's total (as in F3).
     - **Empty:** a category with blank totals adds no check. A cart with no product from the category is not flagged by the minimum.
     - **Error:** a total minimum above the total maximum, or a bad value, is rejected on save as in F1.
     - **Permission:** saved only with a nonce and `manage_product_terms`.
 13. **F13 A rule per user role (v0.2).** Product data and the category screen get a "Rules for roles" table: a row per role with minimum, maximum and multiple of. A guest is the role "guest" (the visitor is not logged in).
-    - [ ] Given a product with minimum 6 and a row "wholesale_customer: minimum 24", when a shopper with that role adds 12, then it is refused with "…a minimum of 24…"; for a customer with no row, 6 is accepted.
-    - [ ] Given a user with two roles that both have rows, then the highest minimum, the lowest maximum and the least common multiple of the steps apply (as in F3).
-    - [ ] Given a role row with a blank field, then that field falls back to the same level's general value, then to F3's order (variation, product, categories); a role row never makes the page ignore the general rule for another field.
-    - [ ] Given a page cache that serves a product page built for another role, when the shopper adds a quantity, then the server applies the shopper's own role rules (Must never 1).
+    - [x] Given a product with minimum 6 and a row "wholesale_customer: minimum 24", when a shopper with that role adds 12, then it is refused with "…a minimum of 24…"; for a customer with no row, 6 is accepted.
+    - [x] Given a user with two roles that both have rows, then the highest minimum, the lowest maximum and the least common multiple of the steps apply (as in F3).
+    - [x] Given a role row with a blank field, then that field falls back to the same level's general value, then to F3's order (variation, product, categories); a role row never makes the page ignore the general rule for another field.
+    - [x] Given a page cache that serves a product page built for another role, when the shopper adds a quantity, then the server applies the shopper's own role rules (Must never 1).
     - **Empty:** no role rows means the rule is exactly as in v0.1; the table starts with no rows.
     - **Error:** an unknown role, a duplicate role, or a bad value is rejected on save with a message and nothing in the table is changed.
     - **Permission:** saved only with a nonce and `edit_products` (products) or `manage_product_terms` (categories).
