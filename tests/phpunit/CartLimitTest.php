@@ -9,6 +9,7 @@ namespace Performant\QuantityRules\Tests;
 
 use Performant\QuantityRules\Admin\TotalFields;
 use Performant\QuantityRules\Lifecycle;
+use Performant\QuantityRules\Rules\Store;
 use Performant\QuantityRules\Rules\TotalLimits;
 use Performant\QuantityRules\Storefront\AddToCart;
 use Performant\QuantityRules\Storefront\CartCheck;
@@ -415,6 +416,105 @@ class CartLimitTest extends WP_UnitTestCase {
 		$this->assertTrue( CartCheck::validate_update( true, $keys[0], $item, 6 ) );
 		$this->assertTrue( CartCheck::validate_update( true, $keys[0], $item, 2 ) );
 		$this->assertFalse( CartCheck::validate_update( true, $keys[0], $item, 7 ) );
+	}
+
+	/**
+	 * A simple product that keeps its own stock, with backorders off.
+	 *
+	 * @param int $stock The units in stock.
+	 */
+	private function stocked_product( int $stock ): \WC_Product_Simple {
+		$product = new \WC_Product_Simple();
+		$product->set_name( 'Stocked box' );
+		$product->set_regular_price( '10' );
+		$product->set_manage_stock( true );
+		$product->set_stock_quantity( $stock );
+		$product->set_backorders( 'no' );
+		$product->save();
+		return $product;
+	}
+
+	/**
+	 * A simple product that is sold individually: one per order.
+	 */
+	private function sold_individually(): \WC_Product_Simple {
+		$product = new \WC_Product_Simple();
+		$product->set_name( 'One only' );
+		$product->set_regular_price( '10' );
+		$product->set_sold_individually( true );
+		$product->save();
+		return $product;
+	}
+
+	public function test_stock_does_not_lower_the_cart_minimum_and_the_cart_is_flagged() {
+		update_option( 'perfqr_cart_min', '12' );
+		TotalLimits::flush();
+		foreach ( array( 4, 4 ) as $quantity ) {
+			WC()->cart->add_to_cart( $this->stocked_product( $quantity )->get_id(), $quantity );
+		}
+		$before = WC()->cart->get_cart_contents_count();
+		$this->assertSame( 8, $before );
+
+		wc_clear_notices();
+		CartCheck::check_cart();
+
+		$this->assertSame( 'Your cart needs at least 12 items; add 4 more.', $this->notices() );
+		$this->assertCount( 1, wc_get_notices( 'error' ) );
+		$this->assertSame( $before, WC()->cart->get_cart_contents_count() );
+	}
+
+	public function test_a_cart_maximum_below_a_product_minimum_refuses_both_adds_and_changes_nothing() {
+		update_option( 'perfqr_cart_max', '20' );
+		TotalLimits::flush();
+		$product = new \WC_Product_Simple();
+		$product->set_name( 'Lab product' );
+		$product->set_regular_price( '1' );
+		$product->save();
+		Store::set_product(
+			$product,
+			array(
+				'min'  => 24,
+				'max'  => null,
+				'step' => null,
+			)
+		);
+		$product->save();
+		$before = WC()->cart->get_cart_contents_count();
+
+		$this->assertFalse( $this->try_add( $product, 24 ) );
+		$this->assertSame( 'Your cart can hold 20 items; you can add 20 more.', $this->notices() );
+		$this->assertSame( $before, WC()->cart->get_cart_contents_count() );
+
+		$this->assertFalse( $this->try_add( $product, 20 ) );
+		$this->assertSame( 'Lab product has a minimum of 24. Please choose 24 or more.', $this->notices() );
+		$this->assertSame( $before, WC()->cart->get_cart_contents_count() );
+	}
+
+	public function test_a_cart_minimum_of_only_sold_individually_products_is_flagged_and_a_third_clears_it() {
+		update_option( 'perfqr_cart_min', '3' );
+		TotalLimits::flush();
+		WC()->cart->add_to_cart( $this->sold_individually()->get_id(), 1 );
+		WC()->cart->add_to_cart( $this->sold_individually()->get_id(), 1 );
+		$before = WC()->cart->get_cart_contents_count();
+		$this->assertSame( 2, $before );
+
+		wc_clear_notices();
+		CartCheck::check_cart();
+
+		$this->assertSame( 'Your cart needs at least 3 items; add 1 more.', $this->notices() );
+		$this->assertCount( 1, wc_get_notices( 'error' ) );
+		$this->assertSame( $before, WC()->cart->get_cart_contents_count() );
+		foreach ( WC()->cart->get_cart() as $line ) {
+			$this->assertSame( 1, $line['quantity'] );
+		}
+
+		$third = $this->sold_individually();
+		$this->assertTrue( $this->try_add( $third, 1 ) );
+		WC()->cart->add_to_cart( $third->get_id(), 1 );
+		wc_clear_notices();
+		CartCheck::check_cart();
+
+		$this->assertSame( '', $this->notices() );
 	}
 
 	public function test_twenty_lines_with_a_cart_limit_and_two_category_totals_stay_in_budget() {
