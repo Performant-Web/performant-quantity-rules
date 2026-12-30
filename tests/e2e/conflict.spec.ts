@@ -18,8 +18,8 @@ import { clearDebugLog, ourLogLines, readDebugLog, testsCli } from './utils/debu
  * not a quantity changed twice.
  *
  * The plugin is used as installed when the site already has it. Otherwise the latest version is installed
- * with WP-CLI and deleted after. A failed install still fails the test, no skip. Each group records which path it took as a
- * `conflict-source` annotation, so the report names it.
+ * with WP-CLI and deleted after. A failed install still fails the test, no skip. Each group records which path
+ * it took as a `conflict-source` annotation: the line is in the HTML report and, in CI, in `bin/check`'s output.
  */
 const CONFLICT_SET = [
 	{ name: 'Elementor', slug: 'elementor' },
