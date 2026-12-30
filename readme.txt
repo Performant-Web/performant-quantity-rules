@@ -1,4 +1,5 @@
 === Performant Quantity Rules for WooCommerce ===
+Contributors: performantweb
 Tags: minimum quantity, maximum quantity, quantity step, woocommerce, wholesale
 Requires at least: 6.8
 Tested up to: 7.2
