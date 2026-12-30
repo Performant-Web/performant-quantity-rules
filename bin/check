@@ -251,6 +251,14 @@ e2e_ci_details() {
 			DETAILS+=("::warning title=Flaky e2e test (passed on its retry)::$name")
 		done <<<"$flaky"
 	fi
+	# conflict.spec.ts prints one `conflict-source: <slug> <version> (<path>)` line per plugin group.
+	local conflict
+	conflict="$(grep -o 'conflict-source: .*' "$log" | sed 's/^conflict-source: //' | awk '!seen[$0]++' || true)"
+	if [ -n "$conflict" ]; then
+		while IFS= read -r name; do
+			DETAILS+=("::notice title=Conflict set::$name")
+		done <<<"$conflict"
+	fi
 	if [ "$STATUS" != 0 ]; then
 		DETAILS+=("--- Playwright failures, from ${log#"$ROOT"/} (first 150 lines) ---" "$(awk '/^ *1\) / { f = 1 } f && n < 150 { print; n++ }' "$log" || true)")
 	fi
