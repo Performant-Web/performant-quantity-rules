@@ -446,6 +446,9 @@ class CartLimitTest extends WP_UnitTestCase {
 		return $product;
 	}
 
+	/**
+	 * Guards the cart-minimum flag in CartCheck::check_cart: fails if that flag is removed.
+	 */
 	public function test_stock_does_not_lower_the_cart_minimum_and_the_cart_is_flagged() {
 		update_option( 'perfqr_cart_min', '12' );
 		TotalLimits::flush();
@@ -490,6 +493,9 @@ class CartLimitTest extends WP_UnitTestCase {
 		$this->assertSame( $before, WC()->cart->get_cart_contents_count() );
 	}
 
+	/**
+	 * Guards the cart-minimum flag in CartCheck::check_cart: fails if that flag is removed.
+	 */
 	public function test_a_cart_minimum_of_only_sold_individually_products_is_flagged_and_a_third_clears_it() {
 		update_option( 'perfqr_cart_min', '3' );
 		TotalLimits::flush();
