@@ -165,7 +165,7 @@ What v0.1 does, all of it free.
 7. **F7 Themes and builders that replace the quantity input.** Server rules do not depend on the input.
    - [x] Given a test theme that prints its own quantity field without our attributes, when adding an invalid quantity, then F4's refusal applies.
    - [x] Given a page with a rule product and a theme field, then a small script sets `min`, `max` and `step` on that field only on pages with a rule product, and the page works without it (§10).
-   - [ ] Given a block theme and a classic theme, both in the CI matrix, then F4 to F6 pass on each.
+   - [x] Given a block theme and a classic theme, both in the CI matrix, then F4 to F6 pass on each.
 8. **F8 Editor warning, Site Health and diagnostics.**
    - [x] Given a minimum above the product's stock with backorders off, when the owner saves, then a warning appears in the editor: "The minimum is higher than the stock, so the stock decides (F9)."
    - [x] Given a maximum below the minimum, or a minimum that no multiple of the step can satisfy inside the maximum (minimum 10, maximum 11, step 6), then the warning names the field.
