@@ -84,8 +84,7 @@ class CartLimitTest extends WP_UnitTestCase {
 	 * @param string[] $errors The errors.
 	 */
 	private function set_errors( array $errors ): void {
-		$property = new \ReflectionProperty( \WC_Admin_Settings::class, 'errors' );
-		$property->setAccessible( true );
+		$property = perfqr_accessible( new \ReflectionProperty( \WC_Admin_Settings::class, 'errors' ) );
 		$property->setValue( null, $errors );
 	}
 
@@ -95,8 +94,7 @@ class CartLimitTest extends WP_UnitTestCase {
 	 * @return string[]
 	 */
 	private function errors(): array {
-		$property = new \ReflectionProperty( \WC_Admin_Settings::class, 'errors' );
-		$property->setAccessible( true );
+		$property = perfqr_accessible( new \ReflectionProperty( \WC_Admin_Settings::class, 'errors' ) );
 		return (array) $property->getValue();
 	}
 
